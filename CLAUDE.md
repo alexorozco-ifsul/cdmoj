@@ -87,7 +87,9 @@ Deploy: `docs/DEPLOY.md`. Docs em HTML: `bash docs/build-html.sh`.
   da escola em data: URI por regra, e a criação, o GET/POST de `/contest/admin/config` e o export (a seção do módulo)
   as passavam por argv — dois contests nasceram com o arquivo VAZIO (o `>` trunca antes de o jq falhar) e todo GET do
   config virou 500 `build_fail` (Evento › Balões). Duas regras a mais: saída de jq redirecionada para o arquivo de
-  verdade ⇒ tmp+`mv` ou conferir o rc (jq que falha não pode deixar o vazio no lugar do bom); arquivo que PODE estar
+  verdade ⇒ tmp+`mv` ou conferir o rc (jq que falha não pode deixar o vazio no lugar do bom) — e o tmp AO LADO do
+  destino: do `/tmp` (o overlay do container, outro sistema de arquivos que o volume) o `mv` é cópia, não rename, e dois
+  escritores juntos colidem ("File exists": o 500 do `admin/regions` em 21/11/2026, `rg_build`); arquivo que PODE estar
   vazio ⇒ `[[ -s ]]` + o padrão (o jq num arquivo vazio sai 0 sem imprimir, e o `|| echo padrão` não pega). Teste:
   `smoke-teams-meta-big.sh`.
   **O EMBRULHO DO JQ (`lib/jq-safe.sh`, 20/11/2026; pedido do Ribas: "tratar melhor o jq como um todo")**: a função
@@ -238,6 +240,16 @@ Deploy: `docs/DEPLOY.md`. Docs em HTML: `bash docs/build-html.sh`.
   Inscrições avisam o roster arquivado (`converted` no GET).
   Rename no treino leva o dir de TODO contest compartilhado (`shared_rename_login`, + as sessões dele;
   submissão pendente lá = 409). `duplicate` não herda `users_from`. Teste: `smoke-shared-accounts.sh`.
+  **LEVAR AS CONTAS de outro contest (`users_copy_from` no spec, 28/11/2026; pedido do Daniel Saad: a mesma turma em todo
+  contest, "e o mesmo admin também")**: times e contas de papel do contest de origem, cada uma com a SENHA que já tem,
+  `.team` e o escopo das de papel (`staff-filters.json`; sem ele o `.cstaff` de uma sede passaria a ver todas) — nada da
+  prova. O `<admin>` do contest novo, se existir lá, vem com a senha de lá. Ponto ÚNICO no `cc_create` (create, duplicate
+  e import passam por ele): `cc_users_copy_check` (só o DONO da origem ou um SUPERADMIN — duplicar não é levar as contas:
+  um `.admin` do treino duplica contest alheio e o admin do novo veria as senhas nas etiquetas; 403/404) e
+  `cc_users_copy_stage` (um jq classifica e monta TODAS — o admin vindo de lá inclusive; a senha anda por arquivo/stdout, nunca argv, resposta, audit ou
+  spec; fora: desabilitada, desclassificada, sem senha, ilegível, login inválido, e quem `users[]` já lista). O template
+  continua SEM contas (é opção da criação: passo 3 do assistente, caixa da cópia fiel, `moj-contest create
+  --users-copy-from`/`duplicate --copy-users`). Teste: `smoke-contest-users-copy.sh`.
   **Derrubar as sessões de um login = `remove_contest_sessions[_v] <c> <login…>`** (`lib/auth.sh`): um `grep`
   acha os arquivos com a linha `LOGIN=<login>` e só eles são confirmados por `source`. NUNCA um
   `$( source "$f" )` por arquivo de sessão: a sessão não expira e o diretório só cresce (21.254 em
@@ -1631,7 +1643,11 @@ Deploy: `docs/DEPLOY.md`. Docs em HTML: `bash docs/build-html.sh`.
   BOCA — duas cópias da regra Y/N/X/? seriam dois placares no telão); (4) `codes` = o regex existente SÓ se ele
   reproduz o recorte do MOJ no roster, senão lista exata (coorte/sede por campo da conta não é regex); (5) evento
   que já existe lá e não é nosso só com `adopt`, e `reset` só do que o `managed` diz que criamos — o servidor é
-  compartilhado; (6) credencial em `secrets/animeitor.cred` via `-K <(printf)`, links de revelação buscados ao vivo
+  compartilhado; (6) credencial em `secrets/animeitor.cred` via `-K <(printf)` — a última linha do `an_curl` é `HTTP <código>
+  <rc do curl> <erro do curl>` (-1/-2/-3 = o pedido nem saiu) e o `an_neterr` a traduz em código + frase (`tls_expired`,
+  `connect`, `timeout`…: publicação, runs, teste, reveal e `last_error` dizem o MOTIVO; a tela traduz pelo código, `netText`
+  de `web/contest/animeitor/api-section.js` — 23/11/2026, o certificado do servidor do Animeitor vencera e era "HTTP 000"
+  mudo); links de revelação buscados ao vivo
   e nunca gravados; (7) **reveleitor nas sedes**: um interruptor do `.animeitor` (`reveal-release`) e aí
   `GET /contest/animeitor/reveal` dá a cada `.cstaff`/`.staff` SÓ os links da sede dele (`staff_regions`, agora na
   `lib/print.sh` — fonte única com os comandos do mlinux), em todos os placares; **fail-closed** sem sede (link é
