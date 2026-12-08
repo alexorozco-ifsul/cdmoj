@@ -1,4 +1,4 @@
-<!-- i18n-source: MANUAL-ADMIN.md blob:811adaf06d2a648648061e28d5e01f7013129ccf -->
+<!-- i18n-source: MANUAL-ADMIN.md blob:695cc58521becc3ad7948399e919b4067793b6ee -->
 # MOJ: Organizer manual (the contest .admin panel)
 
 > **Translation note.** This manual is a translation of the Portuguese original. The command-line tools (`moj`, `moj-contest`, `moj-comp`) print their messages in Portuguese, and the command examples below are identical to the original.
@@ -859,6 +859,15 @@ letters are not (logins have no accents). The save tells you which site and why.
 
 In the CLI: `moj-contest -c <id> regions show|who|assign|set|map`.
 
+**The big screen depends on these sites.** On Animeitor, the reveal is per site, and each site chief gets the link
+of their site. The sites MOJ proposes for the big screen (📡 Animeitor › Scoreboards and sites) come from here,
+and the link reaches the chief through the `region:<name>` scope. Register the sites **before** setting up the big
+screen. If the big screen was already set up without them, the `.animeitor` manual (section "Scoreboards and
+sites: how to set them up") shows how to rebuild the proposal or create the sites by hand on the big screen only.
+**A site does not have to be a place**: in a single-room contest that wants to split the categories on the big
+screen, register each category as a site (the recipe is in the same manual, "One room, with categories",
+along with when to use separate scoreboards).
+
 ## 7½. Machine anomalies (Machines › Anomalies) and Sessions (People › Sessions)
 
 In the Maratona 2026, the question "did a team use two machines?" had an answer only after the
@@ -1103,11 +1112,15 @@ shared, the Home shows the item **Shared accounts**.
 the accounts of one of my contests**: the same class gets into the new contest with no new
 credentials. The teams and the role accounts (judges, staff, other `.admin`) come along, each with
 the password it already has, plus the site scope of the staff accounts. The step-4 admin, if it
-exists there, also keeps its password from there (unless you type another one). Nothing of the
+exists there, also keeps its password from there: the wizard **skips step 4** (the bar shows
+"4 · Admin ✓"; clicking it, "use another admin or another password" reopens the form). Nothing of the
 results comes along: no submissions, no scoreboard, no photos. Disabled, disqualified and
 password-less accounts are left out, and the completion screen says which. Anyone also in the
-pasted list keeps what you typed. It works from blank, from a template or when duplicating; the
-**faithful copy** has the same box. Only the owner of the source contest (or a superadmin) can
+pasted list keeps what you typed. It works from blank or from a template. **When duplicating**, the
+card "🧬 Duplicate one of my contests" asks about the accounts **before** the buttons (bring this
+contest's, use the Free Training ones, or none, the default), and the choice holds for both: "Review step
+by step" reaches step 3 with it already made, and "Create a faithful copy now" applies it directly. Only
+the owner of the source contest (or a superadmin) can
 bring its accounts. Shared accounts are not copied: use the Free Training ones again. In the CLI:
 `moj-contest create … --users-copy-from <cid>` or `moj-contest duplicate <cid> --copy-users`.
 

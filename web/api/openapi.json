@@ -431,7 +431,7 @@
         "tags": [
           "treino"
         ],
-        "summary": "Problema (enunciado b64, autor, time limits, tags, coleções, samples[{name,input,output}], statement_langs + statements{<lang>:{title,html_b64}} das traduções) Relógio do TL (05/11/2026; PACOTE.md \"Relógio do TL\"): tl_clock (wall|cpu, o TLCLOCK do conf) e wall_tl (o WALLTL, número ou null) — no cpu os tempos e o TL são de CPU (user+sys) e a parede é um teto maior. TL único (05/11/2026; PACOTE.md \"TL único\"): tl_unified (bool, o TLUNIFIED=y do conf) — o time_limits é o mesmo em toda linguagem, o máx das linguagens pelo método.",
+        "summary": "Problema (enunciado b64, autor, time limits, tags, coleções, samples[{name,input,output}], statement_langs + statements{<lang>:{title,html_b64}} das traduções). Por idioma (07/12/2026): lang=<pt|en|es> troca statement_html_b64 + statements por titles{<lang>} + statement{lang,title,html_b64} de UM idioma (o pedido, ou o PT); part=statement = só {id,statement_langs,titles,statement} (sem registrar visita); part=meta = sem enunciado. Sem lang/part = a resposta completa de sempre. ETag + 304 (private, no-cache). Relógio do TL (05/11/2026; PACOTE.md \"Relógio do TL\"): tl_clock (wall|cpu, o TLCLOCK do conf) e wall_tl (o WALLTL, número ou null) — no cpu os tempos e o TL são de CPU (user+sys) e a parede é um teto maior. TL único (05/11/2026; PACOTE.md \"TL único\"): tl_unified (bool, o TLUNIFIED=y do conf) — o time_limits é o mesmo em toda linguagem, o máx das linguagens pelo método.",
         "parameters": [
           {
             "name": "id",
@@ -440,14 +440,56 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "lang",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "pt",
+                "en",
+                "es"
+              ]
+            },
+            "description": "Idioma do enunciado a mandar (statement); o problema sem ele manda o PT e statement.lang diz o servido. Ausente (e sem part) = resposta completa."
+          },
+          {
+            "name": "part",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "statement",
+                "meta"
+              ]
+            },
+            "description": "statement = só o enunciado (troca de idioma; sem lang = pt; não registra problem-view); meta = os metadados sem enunciado."
+          },
+          {
+            "name": "If-None-Match",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "ETag de uma resposta anterior da MESMA forma (forte ou W/)."
           }
         ],
         "responses": {
           "200": {
-            "description": "{id,title,author,statement_html_b64,time_limits,tags,collections,languages,function_langs} (function_langs = FUNCTION_LANGS do conf do pacote: linguagens de submissao de FUNCAO, o editor do aluno abre vazio nelas, [] sem a linha; author = arquivo 'author' do pacote, verbatim; vários juntados por ', '; vazio se ausente; collections = coleções do .moj-meta.json; languages = ids de linguagem de submissão permitidos, [] = todas as PADRÃO — o front filtra o dropdown; exóticas/opt-in (pddl/grepe/sas/l/lpp/downward) só aparecem quando o problema as declara)"
+            "description": "Sem lang/part: {id,title,author,statement_html_b64,time_limits,tags,collections,languages,function_langs} (function_langs = FUNCTION_LANGS do conf do pacote: linguagens de submissao de FUNCAO, o editor do aluno abre vazio nelas, [] sem a linha; author = arquivo 'author' do pacote, verbatim; vários juntados por ', '; vazio se ausente; collections = coleções do .moj-meta.json; languages = ids de linguagem de submissão permitidos, [] = todas as PADRÃO — o front filtra o dropdown; exóticas/opt-in (pddl/grepe/sas/l/lpp/downward) só aparecem quando o problema as declara). Com lang: os mesmos metadados sem statement_html_b64/statements, mais titles{<lang>:título} e statement{lang,title,html_b64}. Cabeçalhos: ETag, Cache-Control: private, no-cache."
           },
           "404": {
             "description": "não encontrado"
+          },
+          "304": {
+            "description": "Não mudou (If-None-Match casa o ETag da mesma forma); o portão de público roda antes."
+          },
+          "400": {
+            "description": "lang_invalid / part_invalid / id_invalid"
           }
         }
       }
@@ -3001,7 +3043,7 @@
         "tags": [
           "contest"
         ],
-        "summary": "Ações da integração nutellaboot: config (chave write-only)/collect/push-roster/push-bindings (admin) e command/lock/unlock (admin ou c/staff na própria sede, fail-closed)",
+        "summary": "Ações da integração nutellaboot: config (chave write-only)/collect/push-roster/push-bindings (admin) e command/lock/unlock (admin ou c/staff na própria sede, fail-closed). command/lock/unlock: sedes.<id> pode trazer skipped/unverified [{mac, home_free_mb}] (disco baixo, NutellaBoot 9d831b6): skipped = máquina pulada (segue como estava), unverified = destravou com status de disco anterior à limpeza; com todas puladas, machines 0 sem command_id",
         "responses": {
           "200": {
             "description": "config {url?, key? (nb3s_ de serviço ou nb3a_ de administração), images? (ids das site-images do evento; obrigatório com chave de serviço), bind? (false desliga a publicação do vínculo máquina↔time no login)}:{saved,configured,key_kind} · collect:{started} (antes do início = inventário da última hora, data.prestart:true) · push-roster:{pushed,kept,failed,empty[]} (times = os da sede no store ∪ os do cache que são conta; sede sem time não recebe roster vazio) · push-bindings:{queued,bind} (replay do access.log: o último login de cada MAC volta p/ a fila e o drenador faz o PUT do binding no serviço) · webhooks-install {base_url?, remove?}:{installed (só com ok > 0),url,ok,failed,sedes:{<id>:{status,id?,error?}}} (webhook POR ENTRADA: POST cria/atualiza pela url, DELETE por id — chave de serviço com webhooks:write basta) · command-status {image, command_id}:{status:{command,machines,summary:{acked,pending,expired},targets[]}} · push-bindings:{queued,batch:{sent,bound,failed,noroster}|null,bind} (lote PUT …/bindings; null = serviço antigo ⇒ fila) · command {op, image, mac?}:{sent,op,image,mac,ok,failed,sedes:{<id>:{status,command_id,machines,detail?}},upstream} — image:\"all\" = uma ordem por sede DO CONTEST (nunca a frota do serviço); com mac, vai à rota da sede com target:[mac] · lock|unlock {image, mac?}:{sent,action,image,mac,ok,failed,sedes:{<id>:{status,machines?,locked?,detail?,code?}}} — trava de tela NO SERVIDOR do nutellaboot (vale até a ordem contrária, inclusive depois de reiniciar); mesmos gates e alvos do command; mac com image all = 422 mac_needs_image; nenhuma sede aceitou = 502 upstream_error"
@@ -4787,7 +4829,7 @@
         "summary": "Contests criados pelo login (owner + created-by)",
         "responses": {
           "200": {
-            "description": "{contests:[{id,name,mode,created_at,start,end,problems_count,users_from,accounts}],total} — users_from = a fonte compartilhada ou null; accounts = nº de contas locais"
+            "description": "{contests:[{id,name,mode,created_at,start,end,problems_count,users_from,accounts,admin_logins}],total} — users_from = a fonte compartilhada ou null; accounts = nº de contas locais; admin_logins = as contas .admin do contest (só nesta rota do próprio criador)"
           }
         }
       }

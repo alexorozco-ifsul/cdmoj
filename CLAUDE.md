@@ -108,7 +108,8 @@ Deploy: `docs/DEPLOY.md`. Docs em HTML: `bash docs/build-html.sh`.
   as CPUs" saía sempre e o pool por problema nunca valia). A conversão também é anotada (`argv-convertido`: o lugar
   que deveria passar por arquivo). Nunca escreve no stdout/stderr; rc intacto; `JQ_SAFE=0` desliga; o judged apaga
   log com mais de 30 dias; o `ops-day.sh` tem a seção JQ e o `jqerr=` no METRICS; e o mojinho AVISA (condição
-  `jq_errors` do `lib/alerts.sh`, um EVENTO: no máx. um aviso por `ALERT_JQ_COOLDOWN`=1 h, com o total e as 3 origens
+  `jq_errors` do `lib/alerts.sh`, um EVENTO — por DM SÓ aos SUPERADMINS do treino com Telegram, `alerts_superadmin_chats`,
+  desde 04/12/2026 (antes ia a todo `.admin` e ao grupo): no máx. um aviso por `ALERT_JQ_COOLDOWN`=1 h, com o total e as 3 origens
   mais frequentes; o que chega no meio sai somado no seguinte; `argv-convertido` não avisa; teste
   `smoke-alerts-jq.sh`). No mesmo dia: os escapes de HTML do Telegram (`_alert_html`, `ab_html`) usavam `&` cru na
   substituição — no bash 5.2+ ele vira o texto casado e `<` saía `<lt;`; hoje `\&lt;`. NÃO alcança o jq chamado por
@@ -403,7 +404,11 @@ Deploy: `docs/DEPLOY.md`. Docs em HTML: `bash docs/build-html.sh`.
   gate do placar; `/contest/teams` = diretório que o placar mescla ANTES do teams-meta).
 - **Telegram (overlay só do treino) + alertas**: `lib/telegram.sh` (índice `var/telegram/{by-tgid,by-login}`,
   nonce em `run/telegram/`), cadastro web-first (`handlers/treino/signup/*` + página `web/treino/cadastro/`),
-  recuperação por vínculo, `link-start`/`unlink` (a UI é a seção **📨 Telegram** do perfil —
+  recuperação por vínculo (o `/trocarsenha` do bot devolve login + senha nova; **"esqueci a senha" na web = a página
+  ESTÁTICA `web/treino/recuperar/`** (07/12/2026), que ensina o comando e não consulta conta nenhuma — link "Esqueceu?"
+  do `renderAuthArea` só no treino, e o convite dentro do erro só no `bad_creds`; decisão do Ribas: conta SEM Telegram
+  vinculado não se recupera, cria outra — nada de atendimento por e-mail; o bot, sem vínculo, manda conferir o Telegram
+  do cadastro e aponta a página; teste `smoke-treino-recuperar.sh` + `mojinho-bot/test/recover.sh`), `link-start`/`unlink` (a UI é a seção **📨 Telegram** do perfil —
   `web/treino/perfil/`; o `GET /treino/profile` expõe `telegram:{linked,username,linked_at,
   changes_*}`). **Desvincular tem COTA anti conta-descartável**: usuário comum =
   `TELEGRAM_CHANGE_LIMIT` (1)/ano (histórico `telegram_changes` no account.json, 403
@@ -508,6 +513,14 @@ Deploy: `docs/DEPLOY.md`. Docs em HTML: `bash docs/build-html.sh`.
   semestre em `contests/treino/var/relatorio.json` (JSON, atômico, nunca *sourced*), cache do
   gerador em `var/relatorio-cache.json`; o envio automático mora no sweep do `GET /ops/alerts`
   (stamp `.relatorio-stamp`, throttle 1 h; quartis já vencidos na config entram pré-marcados).
+- **IMAGENS DO ENUNCIADO NO TAMANHO EM QUE APARECEM (06/12/2026; IX CFP UnB: PNG de 1280 px exibido com 202 px, 3,1 MB
+  por enunciado, até 12 s para abrir no laboratório)**: quem reduz é o renderizador único (mojtools
+  `statement-images.py`, chamado pelo `render-statement.sh`; 2× a largura exibida, teto 1600 px, fail-open), então
+  treino, contest, caderno, relatório e preview recebem o mesmo HTML. As CÓPIAS de enunciado que moram nos contests
+  (`contests/<c>/enunciados/*.html`, tiradas na criação) não passam pelo reindex: `server/bin/statement-images-optimize.sh
+  [--apply] [--only <regex>]` aplica a mesma redução nos contests que AINDA NÃO TERMINARAM (prévia por padrão; tmp+mv;
+  trilha `statement-images`; encerrado e treino intocados). Depois do deploy: reindex do acervo + esse script (com OK).
+  Teste: `smoke-statement-images-optimize.sh` (+ mojtools `make test-images`).
 - **Relatório offline (`server/score/report-gen.sh`)**: é o pacote do evento e usa a
   identidade do site — `web/shared/ui.css` INLINADO, topbar/logo e bandeiras (mesmo SVG do
   placar) como `data:` URI. Roda STANDALONE, então resolve `MOJ_HOME`/`MOJ_WEB`/
@@ -1312,6 +1325,16 @@ Deploy: `docs/DEPLOY.md`. Docs em HTML: `bash docs/build-html.sh`.
   título/editor/notas por idioma, **✂ Separar em seções por idioma** — `SEC_HEAD` escreve `## Input/Output/Notes`,
   `## Entrada/Salida/Observaciones`; `statementOf(l)` é a fonte única do texto —, Pré-visualizar por idioma e do
   editorial `kind:"editorial"`).
+  **TREINO: UM IDIOMA POR VEZ (07/12/2026)**: a página do problema e a virtual baixavam o enunciado em TODOS os idiomas
+  para mostrar um (1,1 GB dos 2,2 GB de enunciado servidos em novembro eram traduções não abertas). O `/treino/problem`
+  ganhou `lang=` (metadados + `titles` + `statement{lang,title,html_b64}` de um idioma, o pedido ou o PT),
+  `part=statement` (a troca de idioma; não registra `problem-view`) e `part=meta` (sem enunciado: `moj-comp samples`),
+  com ETag/304 (`private, no-cache`; portão e log ANTES do 304; atrás do microcache quem responde o 304 é o NGINX — o
+  `If-None-Match` não chega à API, que roda inteira quando o cache venceu). ⚠ **Sem os parâmetros, a resposta COMPLETA fica para
+  sempre, byte a byte**: o `moj-comp` instalado nas máquinas dos alunos e as abas antigas a leem. Web: `treinoStatements`
+  + `treinoStmtChips` (`shared/statement-langs.js`, fonte única das duas páginas; entendem a resposta completa do servidor
+  antigo; o clique mais novo vence; falha mantém o texto e avisa). Testes: `smoke-treino-problem-lang.sh`,
+  `smoke-treino-statement.gjs.sh`, moj-cli `test/comp-statement.sh`.
   Teste: `smoke-statement-langs.sh` (69) + `smoke-statement-chips.gjs.sh` (os chips VOLTAM ao idioma de partida — o clique lê o ativo do DOM, nunca do parâmetro inicial). Regra: **idioma sem tradução cai no PT** em toda ponta;
   a CLI nunca adivinha idioma — só pede o que `statement_langs` listou.
 - **Rodadas do contest** (`lib/contest-rounds.sh` + `handlers/contest/{admin/rounds,rounds,round,
@@ -2137,7 +2160,10 @@ mexa na outra. O índice separa as coleções por `\u001f` (nome é texto livre:
   `mv` em `run/tl` invalida o cache do contest — o carimbo tem de já estar lá). O carimbo VENCE o índice em
   `tl_index_checksums` (contest) e em `owners_merged` (Painel). Morre no `problem_commit` **só se o checksum
   mudou** (edição de enunciado o mantém — senão o TL sumiria a cada Salvar), em delete/move, e é podado
-  quando o índice alcança (`tl_fresh_prune`, junto do `authored_prune`). A fronteira segue de pé: escreve
+  quando o índice alcança (`tl_fresh_prune`, junto do `authored_prune`). O arquivo VAZIO fica como `{}`, nunca é
+  apagado (04/12/2026): os leitores conferem o arquivo e o leem logo depois por `--slurpfile`, e ele sumindo no meio
+  dava rc 2 no jq e 503 no `/problems/status` de quem calibrava; criado e trocado só por `mv`, não falta a quem já o
+  viu. Regra que vale para todo arquivo lido assim: troca atômica sim, apagar não. A fronteira segue de pé: escreve
   rota de juiz/gestão; o contest só lê um json minúsculo (`sem-pacote.sh` inalterado). Teste:
   `smoke-tl-fresh.sh`. Irmão: o `moj-entrypoint` tira o lock órfão do gerador no arranque da API (restart
   matava o `gen-problem-owners.sh` no meio e o lock segurava a regeneração por 20 min — num dia de 12
@@ -2513,7 +2539,8 @@ mexa na outra. O índice separa as coleções por `\u001f` (nome é texto livre:
   `bash docs/build-html.sh` p/ refazer o HTML.
 - **Aviso de CLI desatualizada é do SERVIDOR** (`lib/cli-version.sh`, 2026-09-03): toda resposta a
   uma CLI leva `X-Moj-Cli-Status`/`X-Moj-Cli-Latest` (referência `web/moj.build`, regenerado pelo
-  `make cli-dist`); CLI ANTIGA (UA `curl/*` + Bearer, sem marcador) ganha a dica "rode moj update"
+  `make cli-dist` — os cinco `web/moj*` são artefatos POR CHECKOUT, fora do git desde 07/12/2026: nada de commit de
+  artefatos; deploy estático com moj-cli nova = `make -s cli-dist`); CLI ANTIGA (UA `curl/*` + Bearer, sem marcador) ganha a dica "rode moj update"
   ANEXADA à `error.message` — é o único canal que alcança quem nunca atualizou (caso Edson
   02/09: create 400 mascarado como 404 por CLI de antes de agosto). Teste: `smoke-cli-version.sh`.
 - **API mudou ⇒ ressincronizar `web/` E `moj-cli/` no MESMO commit** (não só a doc). Os dois são

@@ -1,4 +1,4 @@
-<!-- i18n-source: MANUAL-ANIMEITOR.md blob:49cd0f5e5f242eaade411140af7dfa496129fcf2 -->
+<!-- i18n-source: MANUAL-ANIMEITOR.md blob:3461677ba7ef37e09e834e14b94186d3c3499b1a -->
 # MOJ: Big-screen manual (`.animeitor`)
 
 > **Translation note.** This manual is a translation of the Portuguese original. The command-line tools (`moj`, `moj-contest`, `moj-comp`) print their messages in Portuguese, and the command examples below are identical to the original.
@@ -62,6 +62,7 @@ comes from there. The Animeitor animates the comeback and keeps the freeze until
    is no reveal link). If a saved configuration lost it, use **+ Overall site (all teams)** on the scoreboard.
    Its link is for you and the admin only: no site chief gets it. The admin Central warns when the overall
    scoreboard does not have it or when a site has no teams.
+   How to fill in each field, and what to do if the sites were never set up: next section.
 4. Click **📡 publish to the big screen** and **▶ start the feeder** (the clock every second and the
    submissions every 2 s). The event name is the contest id. MOJ refuses a name that already belongs to
    another MOJ contest. With the MOJ key, a new event starts with `moj-` (`moj-<contest>`): this is an
@@ -83,6 +84,128 @@ comes from there. The Animeitor animates the comeback and keeps the freeze until
    The same button also releases the MOJ built-in **Reveal** (`/contest/score/reveal.html`) to the site chiefs:
    when the event is published on the Animeitor, it opens for them only after this release (and after the
    contest ends for all sites). **take the links back from the sites** closes both again.
+
+## 🏟️ Scoreboards and sites: how to set them up
+
+Animeitor organizes everything in three levels:
+
+| Level | What it is | What shows up |
+|---|---|---|
+| **Event** | the whole MOJ contest: all submissions | — |
+| **Scoreboard** (in Animeitor, a *contest*) | a part of the teams (the overall one, official × guests, a country) | its own **scoreboard link**, with **its own** ranking |
+| **Site** | a subdivision of **one** scoreboard | the sites show up **together** on the scoreboard link, in the same ranking; and each site has **its own reveal link** |
+
+Each site chief gets their site's reveal link for the local ceremony. The reveal is always per site: a scoreboard
+with no site has no reveal link.
+
+**How to choose.** Do you want the groups of teams **together** on the big screen, in a single ranking, but with a
+separate reveal per group? **Sites in the same scoreboard** (the recipe "One room, with categories", below). Do you want **independent** rankings, each on its own link and never shown together with the others?
+**Separate scoreboards**: usually a cohort, or **+ manual scoreboard** with the teams' login regex; each scoreboard
+needs at least one site (+ site) to have a reveal link. When in doubt, use sites: it is the common case and MOJ
+builds it by itself.
+
+### The two regexes: both are about the teams' LOGIN
+
+In the "Scoreboards and sites" table there is a regex field on the **scoreboard** (column "Teams (login
+regex)") and one on **each site** (inside "N sites"). There is no regex "for the site name": **both match the
+team's login**.
+
+- The **scoreboard** regex says which teams show up on that scoreboard.
+- The **site** regex says which teams of the scoreboard belong to that site.
+- **One regex per line.** A team gets in if its login matches **any** line.
+- Without an anchor, the regex matches anywhere in the login. Use `^` for "starts with": `^teamdf` takes
+  `teamdf01`, `teamdf02`…, but not `teambrdf01`.
+- Animeitor is **case-sensitive**. MOJ logins are usually lowercase; write the regex that way.
+
+| I want | Regex (one per line) |
+|---|---|
+| all teams | `.*` |
+| logins starting with `teamdf` | `^teamdf` |
+| two login ranges in the same site | `^teamdf` and, on the next line, `^teamgo` |
+| teams picked one by one | `^(time-azul\|time-verde\|time-rosa)$` |
+
+### "Automatic": MOJ fills it in
+
+With **automatic** ticked (the default), the field is hidden and MOJ fills it in at every publish: the regex that
+already exists for that selection, or the exact list of logins. A new team gets in by itself at the next publish.
+Untick it only to write the regex by hand; when you untick it, the box comes with what MOJ would use.
+
+The proposed sites come from **Event › Sites & schools** (the `sedes` module, set up by the admin):
+
+- each **site** registered there becomes a site of the **`Geral`** (overall) scoreboard;
+- each **group/country** with sites under it becomes a scoreboard of its own, with its sites;
+- with no site registered at all (a single-site contest), the overall scoreboard has only the **`Geral`** site,
+  with all teams.
+
+A site that came from there is the same site as in the rest of MOJ: the scoreboard filter, the badges and the
+**staff scope** (`region:<name>`). That is why its reveal link reaches that site's chief by itself.
+
+### One room, with categories (classes, divisions)
+
+In MOJ, **a site is a group of teams**; it does not have to be a place. To split the categories on the big screen,
+register **each category as a site**. Everything else follows by itself:
+
+1. In **Event › Sites & schools**, **Simple** mode: one site per scoreboard you want. E.g.: "Beginner", with
+   "logins that start with" `ini`, and "Advanced", with `avc`. If the logins follow no pattern, paste the list of
+   logins and pick their site.
+2. In **Operations › Staff › Scope of the role accounts**, whoever runs the ceremony gets **one line per site**:
+   `region:Beginner` and, on the next line, `region:Advanced`. An empty scope or a group scope delivers no link
+   at all: it has to be one line per site.
+3. On your desk, in "Scoreboards and sites": the proposal already brings the overall scoreboard with the
+   "Beginner" and "Advanced" sites (and `Geral`, with everyone). If you had saved the scoreboards before, click
+   **back to the proposal**. Then **save scoreboards** and **📡 publish to the big screen**.
+4. On the scoreboard link, the categories show up **together**, in a single ranking. At the ceremony, **each
+   category is revealed on its own**, through its site's reveal link. When you **release the links**, the chief
+   gets both. Check first in the column **Gets it on release**. If the idea is for each category to have its own
+   ranking, never shown with the other, the way is separate scoreboards (above, in "How to choose").
+
+What comes along, because it is the same site throughout MOJ: the live scoreboard filters by category, the staff
+queue and the badges split by category, the "first in the site" star on the balloon becomes the first in the
+category, and the statistics show each one. **Cohorts** also give one scoreboard per cohort, but they are meant
+to separate official teams from guests; on the big screen a cohort scoreboard has no site and, without a site,
+no reveal link. For categories, use sites.
+
+### Forgot to set up the sites? Two ways
+
+**Way 1 (recommended): register them in MOJ.** Ask the admin (or do it, if you are the admin) in **Event › Sites
+& schools**. The **Simple** mode is enough: each site's name and "logins that start with" (comma-separated). The
+preview shows how many teams each site got and who has no site. Then, on your desk:
+
+1. In "Scoreboards and sites", click **back to the proposal**. The table is rebuilt with the new sites. Careful:
+   this discards the adjustments you saved (names, medals); redo them.
+2. **save scoreboards** and **📡 publish to the big screen**.
+3. Check the site chiefs: in **Operations › Staff › Scope of the role accounts**, each chief must have
+   `region:<site name>`, one line per site (an empty or group scope delivers no link). In "show the big-screen
+   links", the column **Gets it on release** shows who will get each link.
+
+If you do not want to lose the saved adjustments, do not use "back to the proposal": add the sites by hand
+through way 2, with **exactly the name registered** in Event › Sites and the same login rule. The difference is
+that the hand-made site does not follow the registered one: if the rule changes later, change it here too.
+
+**Way 2: on the big screen only (without touching MOJ's sites).** For when the sites cannot be registered in time:
+
+1. In "Scoreboards and sites", open **N sites** on the scoreboard (usually the overall one).
+2. Click **+ site**. Give the site a **name**.
+3. In the site's box, write the login regex of its teams, one per line. E.g.: `^teamdf`.
+4. Repeat for each site. Keep the **`Geral`** site (all teams): it gives the overall result.
+5. **save scoreboards** and **📡 publish to the big screen**.
+6. For the chief to get the link: their scope, in **Operations › Staff › Scope of the role accounts**, must be
+   `region:<the same name you gave the site>`, letter for letter (case does not matter). Without it, the site's
+   link stays with you and the admin only, and it has to be handed over by hand. Check the column **Gets it on
+   release**.
+
+The limit of way 2: the site exists **on the big screen only**. MOJ's scoreboard, the badges, the statistics and
+a regex staff scope do not know it. A hand-made site does not follow new teams either: a team added later only
+shows up in it if the regex already takes it.
+
+### Check before the contest
+
+- **"show the big-screen links"** lists each link, with **open** and the column **Gets it on release**. Open the
+  one of each site and check that the right teams are there.
+- The admin **Central** warns when a site has no teams (a regex that matches nobody) or when the overall
+  scoreboard does not have the `Geral` site.
+- A team that no site regex takes stays in the overall result (the `Geral` site has everyone), but shows up in no
+  site's reveal. That is why you check site by site.
 
 ## 🎥 Streaming keys (legacy)
 
