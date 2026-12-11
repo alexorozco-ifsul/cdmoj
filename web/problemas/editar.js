@@ -26,6 +26,7 @@ let stmtModeOf = {};                                          // lang -> 'single
 let modEds = {};                                              // lang -> {descricao, entrada, saida, observacoes} (CodeMirror)
 let modBoxes = {};                                            // lang -> contêiner das 4 seções (pt = #enunModular)
 let transSingle = {};                                         // lang -> mount do editor único da tradução
+let TESTS_DIRS = [];                                         // nomes dos testes com entrada em diretório (renderTestsDirs)
 let PENDING_EDITORIAL = '';                                  // editorial carregado, aplicado quando a aba Resolução abre
 // TRADUÇÕES do enunciado/editorial (docs/enunciado.<lang>.md, docs/solucao.<lang>.md, docs/notes/<sample>.<lang>.md,
 // titles{<lang>} no meta): TRANS[lang] = {title, enunciado_md, editorial_md, notes:{sampleN: md}}; a nota
@@ -99,6 +100,9 @@ function confUpsert(text, key, value, top) {
   const lines = (text || '').split('\n'), e = key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), re = new RegExp('^\\s*' + e + '\\s*=');
   const idx = lines.findIndex(l => re.test(l));
   if (value === null || value === '') { if (idx >= 0) lines.splice(idx, 1); }
+  // valor IGUAL ao da linha (aspas à parte) = a linha fica como está: `.05+1` virava `".05+1"` e `'2 + 0.1'` virava
+  // `"2 + 0.1"` — outros bytes no conf = outro tl-checksum = recalibração a cada Salvar sem ter mexido (08/12/2026)
+  else if (idx >= 0 && (confVal(lines[idx], key) || '').trim() === value) { /* intocada */ }
   else { const v = /[\s+]/.test(value) ? `"${value}"` : value, line = key + '=' + v; if (idx >= 0) lines[idx] = line; else if (top) lines.unshift(line); else lines.push(line); }
   return lines.join('\n').replace(/\n{3,}/g, '\n\n');
 }
@@ -470,7 +474,7 @@ const scoreSum = () => SCORE.groups.reduce((s, g) => s + (g.weight || 0), 0);
 function readyItems() {
   const hasEnun = !!currentStatement().trim();
   const nEx = $('examples').querySelectorAll('.ex').length;
-  const nTs = $('tests').querySelectorAll('.ex').length;
+  const nTs = $('tests').querySelectorAll('.ex').length + TESTS_DIRS.length;
   const nGood = (solEditors.good || []).length;
   const limOK = !!($('cf_memlimit').value.trim() || $('cf_calibrafactor').value.trim());
   const items = [
@@ -548,7 +552,7 @@ function updateReady() {
   readyItems().forEach(it => box.append(el('span', { class: 'rdy ' + it.s, title: it.title || T('ir para a aba', 'go to the tab', 'ir a la pestaña'), onclick: () => showTab(it.tab) },
     el('span', { class: 'dot' }), el('span', {}, it.label))));
   const seal = readySeal(); if (seal) { seal.onclick = () => showTab('pub'); box.append(seal); }
-  const nEx = $('examples').querySelectorAll('.ex').length, nTs = $('tests').querySelectorAll('.ex').length;
+  const nEx = $('examples').querySelectorAll('.ex').length, nTs = $('tests').querySelectorAll('.ex').length + TESTS_DIRS.length;
   $('tabTestsMini').textContent = (nEx + nTs) ? `(${nEx}+${nTs})` : '';
   const ns = SOL_CATS.reduce((a, [c]) => a + (solEditors[c] || []).length, 0);
   $('tabSolsMini').textContent = ns ? `(${ns})` : '';
@@ -691,6 +695,16 @@ function omittedTestRow(t) {
   });
   return row;
 }
+// testes com a entrada em DIRETÓRIO (`tests_dirs` do source; tests/input/<nome>/ lido pelo run.sh do pacote): não viram
+// texto, então não entram na lista — o servidor os preserva a cada Salvar e eles só mudam pelo envio do pacote (08/12/2026)
+const renderTestsDirs = () => {
+  const box = $('testsDirs'); if (!box) return;
+  const n = TESTS_DIRS.length, names = TESTS_DIRS.join(', ');
+  box.hidden = !n;
+  box.textContent = n ? T(`${n} teste(s) com a entrada em DIRETÓRIO (${names}): o editor não os mostra nem os altera — são preservados ao salvar e só mudam pelo envio do pacote (moj upload).`,
+    `${n} test(s) whose input is a DIRECTORY (${names}): the editor does not show or change them — they are kept when you save and only change by uploading the package (moj upload).`,
+    `${n} prueba(s) con la entrada en un DIRECTORIO (${names}): el editor no las muestra ni las cambia — se conservan al guardar y solo cambian al subir el paquete (moj upload).`) : '';
+};
 const renderTests = (tests) => {
   $('tests').innerHTML = '';
   (tests || []).forEach(t => $('tests').append(t && t.omitted ? omittedTestRow(t) : testRow(t.name, t.input, t.output, t.group || '')));
@@ -962,7 +976,7 @@ function buildTree() {
 }
 function updatePkgInfo() {
   if (!$('pkgInfo')) return;
-  const ex = $('examples').querySelectorAll('.ex').length, ts = $('tests').querySelectorAll('.ex').length;
+  const ex = $('examples').querySelectorAll('.ex').length, ts = $('tests').querySelectorAll('.ex').length + TESTS_DIRS.length;
   const sc = SOL_CATS.map(([c]) => `${c}:${(solEditors[c] || []).length}`).join(' · ');
   $('pkgInfo').textContent = `${ex} ${T('exemplo(s)', 'sample(s)', 'ejemplo(s)')} · ${ts} ${T('teste(s) oculto(s)', 'hidden test(s)', 'prueba(s) oculta(s)')} · ${T('soluções', 'solutions', 'soluciones')} ${sc}` + (SCORE.enabled ? ` · ${T('pontuação:', 'scoring:', 'puntuación:')} ${SCORE.groups.length} ${T('grupo(s)', 'group(s)', 'grupo(s)')}/${scoreSum()}p` : '');
   if ($('pkgTree')) { $('pkgTree').innerHTML = ''; $('pkgTree').append(buildTree()); }
@@ -1031,6 +1045,7 @@ async function renderForm(d) {
   (sc.groups || []).forEach(g => addGroupRow(g));
   $('scoreEnabled').checked = !!sc.enabled;
   renderTests(d.tests || []);
+  TESTS_DIRS = Array.isArray(d.tests_dirs) ? d.tests_dirs : []; renderTestsDirs();
   await renderSols(d.sols || { good: [{ filename: 'sol.py', code: '' }] });
   $('confRaw').value = d.conf_text || ''; confToFields($('confRaw').value);
   loadedPublic = !!d.public; renderPubState();
@@ -1638,16 +1653,34 @@ async function uploadTar(file) {
   const prev = ID ? calibSnapshot() : null;
   const done = T('Pacote enviado e recarregado ✓', 'Package uploaded and reloaded ✓', 'Paquete subido y recargado ✓');
   const after = () => loadValidation().then((cal) => recalibIfOutdated(prev, cal, done)).then(ensurePolling, () => {});
+  try { body.tar_b64 = await fileToBase64(file); }
+  catch (e) { setMsg(T('Falha ao ler o arquivo', 'Failed to read the file', 'Error al leer el archivo'), 'error'); return; }
+  await sendUpload(body, done, after);
+}
+// sendUpload — o POST do envio e os dois 409 que pedem uma decisão de quem envia: `stale_rev` (alguém mudou o problema
+// depois que você o abriu → "enviar por cima" = force) e `dir_tests_dropped` (o pacote não traz testes com a entrada em
+// DIRETÓRIO que o problema tem — o clone da CLI não os traz — e o envio os APAGARIA → confirmar = drop_dir_tests)
+async function sendUpload(b, done, after) {
   try {
-    body.tar_b64 = await fileToBase64(file);
-    const j = await apiPost('/problems/upload', body, { contest: CONTEST, auth: true });
+    const j = await apiPost('/problems/upload', b, { contest: CONTEST, auth: true });
     ID = j.id; MODE = 'edit'; history.replaceState({}, '', '?id=' + encodeURIComponent(ID));
     $('prob').disabled = true; $('title').textContent = T('Editar: ', 'Edit: ', 'Editar: ') + ID;
     await loadSource(ID); HIST_LOADED = false; setMsg(done, 'v-ok'); after();
   } catch (e) {
-    if (e instanceof ApiError && e.code === 'stale_rev') {
+    if (e instanceof ApiError && e.code === 'dir_tests_dropped' && !b.drop_dir_tests) {
+      const names = Array.isArray(e.data && e.data.dropped) ? e.data.dropped : [];
+      const n = (e.data && e.data.count) || names.length;
+      const list = names.slice(0, 8).join(', ') + (n > 8 ? ', …' : '');
+      if (confirm(T(`O pacote enviado não traz ${n} teste(s) com a entrada em diretório que o problema tem:\n\n${list}\n\nEnviar assim APAGA esses testes. Enviar mesmo assim?`,
+                    `The uploaded package lacks ${n} test(s) whose input is a directory in this problem:\n\n${list}\n\nUploading it DELETES those tests. Upload anyway?`,
+                    `El paquete subido no trae ${n} prueba(s) con la entrada en un directorio que el problema tiene:\n\n${list}\n\nSubirlo así BORRA esas pruebas. ¿Subir de todos modos?`)))
+        return sendUpload({ ...b, drop_dir_tests: true }, done, after);
+      setMsg(T(`Não enviado: o pacote não traz ${n} teste(s) com a entrada em diretório (${list}). Envie um pacote que os tenha.`,
+               `Not uploaded: the package lacks ${n} test(s) whose input is a directory (${list}). Upload a package that has them.`,
+               `No subido: el paquete no trae ${n} prueba(s) con la entrada en un directorio (${list}). Sube un paquete que las tenga.`), 'error');
+    } else if (e instanceof ApiError && e.code === 'stale_rev' && !b.force) {
       setMsg(T('Não enviado: o problema mudou desde que você o abriu.', 'Not uploaded: the problem changed since you opened it.', 'No subido: el problema cambió desde que lo abriste.'), 'error');
-      showConflict(e, async () => { try { await apiPost('/problems/upload', { ...body, force: true }, { contest: CONTEST, auth: true }); await loadSource(ID); HIST_LOADED = false; setMsg(done, 'v-ok'); after(); } catch (x) { setMsg(x.message || String(x), 'error'); } });
+      showConflict(e, () => sendUpload({ ...b, force: true }, done, after));
     } else setMsg((e instanceof ApiError ? e.message : T('Falha no upload', 'Upload failed', 'Error al subir')) + (e.code ? ` (${e.code})` : ''), 'error');
   }
 }
@@ -1833,7 +1866,17 @@ async function save(opts = {}) {
     // recarregar a página. E uma edição que muda a versão do pacote num problema já calibrado RECALIBRA sozinha.
     if (ID) loadValidation().then((cal) => recalibIfOutdated(prev, cal, T('Salvo ✓', 'Saved ✓', 'Guardado ✓'))).then(ensurePolling, () => {});
   } catch (e) {
-    if (e instanceof ApiError && e.code === 'stale_rev') { setMsg(T('Não salvo: o problema mudou desde que você o abriu.', 'Not saved: the problem changed since you opened it.', 'No guardado: el problema cambió desde que lo abriste.'), 'error'); showConflict(e, () => save({ force: true })); }
+    if (e instanceof ApiError && (e.code === 'test_is_dir' || e.code === 'sample_is_dir')) {
+      // testes com a entrada em DIRETÓRIO (aviso #testsDirs): o servidor recusa ANTES de gravar — nada foi salvo
+      const n = (e.data && e.data.name) || '';
+      setMsg(e.code === 'test_is_dir'
+        ? T(`Não salvo: o teste "${n}" tem a entrada em diretório no pacote e só muda pelo envio do pacote (moj upload). Use outro nome.`,
+            `Not saved: test "${n}" has its input as a directory in the package and only changes by uploading the package (moj upload). Use another name.`,
+            `No guardado: la prueba "${n}" tiene la entrada en un directorio del paquete y solo cambia al subir el paquete (moj upload). Usa otro nombre.`)
+        : T(`Não salvo: o exemplo "${n}" tem a entrada em diretório no pacote; os exemplos deste problema só mudam pelo envio do pacote (moj upload).`,
+            `Not saved: sample "${n}" has its input as a directory in the package; the samples of this problem only change by uploading the package (moj upload).`,
+            `No guardado: el ejemplo "${n}" tiene la entrada en un directorio del paquete; los ejemplos de este problema solo cambian al subir el paquete (moj upload).`), 'error');
+    } else if (e instanceof ApiError && e.code === 'stale_rev') { setMsg(T('Não salvo: o problema mudou desde que você o abriu.', 'Not saved: the problem changed since you opened it.', 'No guardado: el problema cambió desde que lo abriste.'), 'error'); showConflict(e, () => save({ force: true })); }
     else setMsg((e instanceof ApiError ? e.message : T('Falha ao salvar', 'Failed to save', 'Error al guardar')) + (e.code ? ` (${e.code})` : ''), 'error');
   }
   finally { $('save').disabled = false; }

@@ -29,8 +29,8 @@ Deploy: `docs/DEPLOY.md`. Docs em HTML: `bash docs/build-html.sh`.
   (todas as requisições de um worker compartilham `$$`); (3) `( . router.sh )` é o que
   contém `fail`/`trap EXIT`/`exec 9>lock`/`set +o noglob` — handler NUNCA assume processo
   novo por requisição; (4) fds de coproc não sobrevivem a subshell — dup p/ fd fixo (ver
-  smoke-molde.sh). Testes: `smoke-molde.sh` (protocolo+isolamento), `molde-diff.sh`
-  (diferencial fcgiwrap×molde na migração). `MOLDE_WORKERS` (default 8) e `MOLDE_DISABLE=1`
+  smoke-molde.sh). Teste: `smoke-molde.sh` (protocolo+isolamento). Na migração de rota, a ferramenta
+  `server/bin/molde-diff.sh` (diferencial fcgiwrap×molde contra o servidor vivo: `capture` antes e depois, `compare`). `MOLDE_WORKERS` (default 8) e `MOLDE_DISABLE=1`
   no env do container.
 - **PORTEIRO (caminho rápido Python das rotas quentes de LEITURA, 2026-08-28)**:
   `server/porteiro/moj-porteiro.py` (stdlib puro, FastCGI próprio, prefork) serve em ~1-3 ms e
@@ -54,7 +54,7 @@ Deploy: `docs/DEPLOY.md`. Docs em HTML: `bash docs/build-html.sh`.
   lista, congelado×completo, anônimo×nominal) — mudou a regra no handler/lib bash ⇒ mude no porteiro E rode
   `smoke-porteiro.sh` (25 asserções: variantes + declines + computadas, com cliente FCGI
   embutido) e o
-  diferencial (`molde-diff.sh`). Rota liga/desliga por `server/bin/molde-route.sh add|rm
+  diferencial (`server/bin/molde-diff.sh`). Rota liga/desliga por `server/bin/molde-route.sh add|rm
   <rota> [porteiro|molde]` (default porteiro). `PORTEIRO_WORKERS` (16) e `PORTEIRO_DISABLE=1`
   no env. `--selftest` roda no build da imagem.
 - Handler típico: `require_method POST`; `require_auth`; `body="$(read_body)"`; valida com
@@ -124,7 +124,11 @@ Deploy: `docs/DEPLOY.md`. Docs em HTML: `bash docs/build-html.sh`.
   extensão". E o juiz tem de RODÁ-LA (20/11/2026, `lang_runnable`): linguagem da lista fora da plataforma só passa se o
   PACOTE a traz (`script_langs` do json servível, mojtools gen-problem-json) — senão 400 `lang_unavailable` (a lista
   lfa_regex só tinha `grepe` e quatro problemas não o traziam); teste a mais depois do `lang_allowed`, nunca dentro do
-  `effective_problem_langs` (lá `[]` = todas); índice sem o campo = aceita. Teste: `smoke-submit-pipeline.sh`. —
+  `effective_problem_langs` (lá `[]` = todas); índice sem o campo = aceita. Teste: `smoke-submit-pipeline.sh`. O
+  `not_judgeable:langs` do `/problems/status` usa o MESMO dado (08/12/2026: os só-`mepa` com `scripts/mepa` saíam não
+  julgáveis), mas índice sem o campo = a regra só pelos juízes (lá o aviso é o lado barato); `smoke-problem-judgeable.sh`. O
+  `/problems/test-run` (autoria) aceita também o que o PACOTE roda, lido do próprio pacote (`pkg_script_langs_json`, cópia
+  da regra do gen-problem-json; 08/12/2026: recusava o `.sas` dos compiladores#*-sas); `smoke-testrun.sh` confere a paridade. —
   pares do jplag, times, clarifications, fila de impressão, fila de revisão, backups. Use o
   helper **`ok_json_slurp <filtro> <nome> <json> [args…]`** (`lib/common.sh`; no filtro o
   valor vira `$<nome>[0]`). Sintoma do estouro, antes da blindagem: **200 com corpo vazio** e
@@ -185,7 +189,7 @@ Deploy: `docs/DEPLOY.md`. Docs em HTML: `bash docs/build-html.sh`.
   caminho feliz: `_bearer_token_to` (nameref — o `$(_bearer_token)` era um fork por requisição) e `_sess_peek`
   (`source` numa função com os campos LOCAIS: campo novo de sessão entra lá também). Isentos: papel, treino e id que
   não vira rótulo (`th_subdomainable` = `^[a-z0-9][a-z0-9_-]{0,62}$`, a MESMA regex do `SUBDOMAINABLE` do
-  `web/shared/contest-host.js` — a criação passou a recusar `.` no id). `TEAM_HOST_LOCK` (common.conf: 1 | observe |
+  `web/shared/contest-host.js` — a criação passou a recusar `.` no id e, desde 11/12/2026, aceita 2 a 60 caracteres: DNS ≤ 63 e o evento do Animeitor `moj-<id>` ≤ 64; a cópia `CONTEST_ID` do mesmo arquivo é o que o assistente confere no passo 1). `TEAM_HOST_LOCK` (common.conf: 1 | observe |
   0; o `test/fixture.sh` exporta 0 — teste novo de rota de time liga com `CONTEST_HOST`) + override sem restart
   `run/team-host-lock` (0 | observe; só afrouxa). Audit `team-host-block`/`-observe` (teto 5 min por login+via) →
   Anomalias `kind:"team_host"`. Espelho no porteiro (declina). Front: a página de contest aberta no site principal
@@ -750,7 +754,8 @@ Deploy: `docs/DEPLOY.md`. Docs em HTML: `bash docs/build-html.sh`.
   contadas com `find` — a API não tem glob) e carimbam `par_max`/`par_cap`/`slots = G × k_slots`; o calibreitor
   roda uma solução por grupo (mojtools); `smoke-calib-lanes.sh`. **SIMULAÇÃO E SUGESTÃO DO TL (26/10/2026)**:
   `lib/tl-sim.sh` (`TLSIM_JQ`, composto DEPOIS de `CALX_JQ` e `_TL_EFF_DEF` no MESMO jq do `/problems/calib`;
-  `tl_conf_cf` lê o fator, inclusive `"A+B"` = off+cf, a conta do bc do calibreitor) dá `tl_sim` (W servido, linhas
+  `tl_conf_cf` lê o fator, inclusive `"A+B"` = off+cf, a conta do bc do calibreitor — e entre aspas com ESPAÇO,
+  `".05 + 1"`: até 08/12/2026 a regex parava no espaço e lia cf 0,05; o `smoke-tl-sim.sh` usa o bc como oráculo) dá `tl_sim` (W servido, linhas
   por cf do MOJ e por r do Kattis com o TL EFETIVO e as soluções que sairiam erradas/não medidas, o intervalo de cf)
   e `tl_suggest` (códigos); com calibração em voo não calcula (`tl_sim_state: calibrating`; ~160 ms no fixture de
   10 juízes × 30 soluções × 100 testes). A web (`renderTlSim`, aba Limites, "aplicar" só preenche os campos) e o
@@ -2312,6 +2317,20 @@ mexa na outra. O índice separa as coleções por `\u001f` (nome é texto livre:
   exemplos, prontidão "Sem exemplos"). A linha NÃO entra no tl-checksum (não recalibra). Pacotes antigos:
   `server/bin/sample-flag-migrate.sh [--apply]` (dry-run; põe a linha no COMEÇO do conf, tira o `samples`,
   commita como `moj` e reindexa). Teste: `smoke-sample-flag.sh` + seção SAMPLE=no do `smoke-statement-langs.sh`.
+- **TESTE COM ENTRADA EM DIRETÓRIO** (`tests/input/<nome>/` + `tests/output/<nome>`, lido pelo `run.sh` do pacote;
+  08/12/2026, PDDL/SAS de compiladores#*; formato no `docs/PACOTE.md`): o juiz sempre julgou; o EDIT apagava. O
+  `apply_problem_fields` movia todo `tests/input/*` p/ o staging e só restaurava ARQUIVO — um Salvar do editor (que
+  manda `tests` sempre) apagava os testes do problema. Hoje: só arquivo é substituído (o diretório e a saída dele
+  atravessam `tests`/`examples`, inclusive `tests:[]` e `keep:true`), conteúdo com o nome de um = 409 `test_is_dir`
+  e `examples` com exemplo em diretório = 409 `sample_is_dir`, os dois pelo `pkg_dir_clash` ANTES de escrever; o
+  source os diz em `tests_dirs` (fora de `tests`), e o editor avisa (`#testsDirs`) e os conta no checklist.
+  O `moj push` os pula e avisa (moj-cli `_pairs`; o `--rawfile` num diretório matava o push), e o 409 chega ao editor
+  com `error.name` (frase nos três idiomas). O `moj clone` não os traz (e avisa quais); o ENVIO do pacote
+  (`/problems/upload`) que não os traz como diretório = 409 `dir_tests_dropped` (`error.dropped`/`count`;
+  `pkg_dir_tests_gone`), depois da trava de revisão e antes de gravar — o `force` dela NÃO passa; só
+  `drop_dir_tests:true` (`moj upload --force`, o "enviar mesmo assim" do editor, `sendUpload`). Mojtools:
+  `validate-problem.sh` pareia com `-e`, `gen-problem-json.sh` conta o diretório. Testes: `smoke-problem-dir-tests.sh`,
+  mojtools `make test-dir-tests`.
 - **SUBMISSÃO DE FUNÇÃO DECLARADA = `FUNCTION_LANGS=c,py` no `conf` do pacote** (2026-09-30, decisão do Ribas: chave
   explícita, nada inferido). Ter `scripts/<lang>/compile.sh` NÃO é o sinal — o slot COMPILE também é ban e OpenMP/MPI,
   em que o aluno escreve o programa inteiro. O `mojtools/gen-problem-json.sh` a serve como `function_langs` (ids
@@ -2397,7 +2416,8 @@ mexa na outra. O índice separa as coleções por `\u001f` (nome é texto livre:
   no conf = o default do juiz (`ALLOWPARALLELTEST`/`TLERERUN` ausentes = ligados; `STOPWHEN_*`/`SAMENUMA`
   ausentes = desligados); o checkbox mostra o EFETIVO e salvar só escreve a chave quando difere do default
   ou já existia. Antes um `ALLOWPARALLELTEST` ausente aparecia desmarcado e qualquer clique gravava todos
-  os checkboxes como `=y/=n`. Card **🧩 Problemas paralelos** (`CPUNEEDED`, `SAMENUMA`). Teste:
+  os checkboxes como `=y/=n`. Linha com o MESMO valor (aspas à parte) fica byte a byte (`confUpsert`, 08/12/2026:
+  `.05+1` virava `".05+1"` — outro tl-checksum, recalibração a cada Salvar sem ter mexido). Card **🧩 Problemas paralelos** (`CPUNEEDED`, `SAMENUMA`). Teste:
   `smoke-limits-tab.gjs.sh`. **Máquinas** (treino/admin): linha da política global de testes em paralelo
   (`host:"*"`), `P≤` = `parallel_max` por juiz, largura/SMT/nó/hold na célula de slots.
 - **i18n pt/en/es (mecanismo ÚNICO, `shared/i18n.js`; doc + GLOSSÁRIO do espanhol em
@@ -2508,6 +2528,12 @@ mexa na outra. O índice separa as coleções por `\u001f` (nome é texto livre:
   `TREINO_JSONS`, `MOJ_TL_STORE` para não tocar no real).
 - Em dev sem sandbox real (`fbwrap`, no-op do firejail), `validate-problem.sh` **defere** a
   execução das soluções para a calibração no juiz — não é bug.
+- **Smoke nunca escreve nos dados do checkout** (`run/`, `contests/`, `moj-problems/`): o `etc/common.conf` aponta o
+  `RUNDIR` para o `run/` de verdade. O `test/fixture.sh` dá a cada processo um `RUNDIR` temporário quando o ambiente não
+  traz um (08/12/2026: o smoke-admin punha um alerta "TRAVOU" no outbox do dev a cada execução, e outros gravavam
+  `run/team-host/`, `run/tl/col#p*.cks` e o log de atividade do treino real); smoke que não sourceia a fixture exporta
+  o seu (`RUNDIR="$FIX/run"`). Conferir: rode a suíte e `find run contests moj-problems -newermt @<início>` — vazio.
+  Não há `inotifywait` nesta máquina.
 
 ## Convenções
 
