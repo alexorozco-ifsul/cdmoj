@@ -1,6 +1,7 @@
 // contest/score/score.js — placar do contest. Lê ?c=. Busca /contest/score (TXT),
 // 1ª linha = modo, despacha para o renderizador certo. Busca, filtro de região,
-// refresh 30–60s, animação de mudança de posição.
+// refresh 30–60s e o MOVIMENTO (15/12/2026): a atualização do poll vira uma sequência de quadros, uma mudança por
+// vez (score-steps.js), com a linha deslizando até a posição nova e o balão subindo no acerto (score-motion.js).
 import { apiGet, apiGetText, apiGetTextMeta } from '/shared/api.js';
 import { status, logout } from '/shared/auth.js';
 import { el, fmtDate, fmtCountdown as fmtLeft } from '/shared/ui.js';
@@ -9,6 +10,7 @@ import { mountContestUserChip } from '/shared/contest-shell.js';
 import { mountSiteFooter } from '/shared/site-footer.js';
 import { baseOrigin, contestHost } from '/shared/contest-host.js';
 import { parseICPC, renderICPC } from './score-icpc.js';
+import { medalOf } from './reveal-model.js';
 // a LÓGICA dos filtros (enriquecer times, casar bandeira/sede/escola) mora em score-filters.js —
 // fonte única com a Participação Virtual; aqui ficam só o ESTADO da página e a barra
 import * as F from './score-filters.js';
@@ -18,6 +20,9 @@ import { parseGeneric, renderGeneric } from './score-generic.js';
 import { T, setLang, getLang, uiLocale } from '/shared/i18n.js';
 import { navLabel } from '/shared/nav-i18n.js';
 import { serverNow, serverNowMs } from '/shared/server-clock.js';   // contagem pelo relógio do SERVIDOR (shared/server-clock.js)
+import { snapRows, flipRows, cellsOf, cellChanges, applyCellFx, releaseBalloons, reducedMotion } from './score-motion.js';
+import { planSteps } from './score-steps.js';
+import { balloonColorHex } from './score-colors.js';
 
 const qs = new URLSearchParams(location.search);
 const CONTEST = (window.__MOJ_CONTEST || qs.get('c') || '');
@@ -38,7 +43,8 @@ let activeRegion = (() => {
   try { const o = JSON.parse(v); return (o && (o.name || o.regex)) ? o : null; } catch { return { regex: v }; }
 })();
 let searchTerm = '';
-let noAnim = false;
+// "Desabilitar animação" fica lembrada por contest (a caixa vem marcada de volta no F5)
+let noAnim = localStorage.getItem('moj_score_noanim_' + CONTEST) === '1';
 // COORTES: qual visão de placar pedir ao servidor. '' = a do login (o servidor decide);
 // 'oficial' = só as coortes públicas; 'geral' = tudo (só vale p/ quem já pode ver tudo);
 // <id de coorte> = placar paralelo dela. `?view=` na URL abre já naquele placar (link direto
@@ -46,10 +52,18 @@ let noAnim = false;
 let cohortView = (qs.get('view') || '').replace(/[^a-z0-9_-]/gi, '');
 let genPlace = null;        // login -> posição no placar GERAL (só em placar de coorte)
 let classified = null;      // login -> [{chip, via, sede, stage, draft}] — classificação PUBLICADA, um chip por estágio
+// MEDALHAS (lib/medals.sh): os números do placar Geral do telão, SÓ no placar FINAL — quem diz que é final é o servidor
+// (`final` do /contest/medals: acabou para todas as sedes e sem congelamento; juiz recebe o completo no meio da prova).
+// Pergunta só quando pode ser: depois do fim e com o placar aberto para este espectador, no máx. 1×/min (o "Descongelar
+// tudo" da cerimônia transforma o placar aberto em final com a página aberta). `medalsFinal` = já é final: não pergunta mais.
+let MEDALS = null, medalsAt = 0, medalsFinal = false, ROLE = '';
 let frozenView = false;     // ESTE espectador recebeu o placar congelado (X-MOJ-Frozen) —
                             // gateia o 📷: foto só aparece com o placar aberto (R4, 2026-08-30)
-let lastOrder = []; // usernames na ordem anterior (p/ animação)
 let refreshTimer = null;
+// MOVIMENTO: `displayed` = o quadro que está na tela (o `parsed` ou um quadro do meio da sequência); `seqT` = os
+// quadros agendados (morrem em qualquer render que não seja o do poll); `boardKey` = coorte+modo+problemas — mudou
+// (troca de coorte, início da prova) ⇒ não anima, é outro placar.
+let displayed = null, seqT = [], boardKey = '', seqEnd = 0;   // seqEnd = quando o último quadro agendado sai
 // ROBUSTEZ DO POLL (05/11/2026, véspera da LATAM): um erro (429 do quebra-circuito numa rajada, 502, rede) NÃO para mais
 // o poll nem apaga o placar — antes o catch trocava a tabela por "Falha ao carregar" e voltava sem reagendar: a aba
 // ficava sem placar até o F5, e o F5 em massa é a própria rajada. Agora o placar anterior fica, o aviso #scoreStale
@@ -329,48 +343,81 @@ export function renderAnon(a) {
 
 // ---- render principal --------------------------------------------------------
 let parsed = null;
-function reRender() {
+// reRender(fromPoll) — `fromPoll === true` SÓ no caminho do poll: é a única chamada que anima. Busca, filtro,
+// ordenação por coluna, anônimo e a caixa de animação chamam sem argumento: matam a sequência em curso e desenham
+// o `parsed` direto (a tabela muda porque o usuário pediu, não porque a prova andou).
+function reRender(fromPoll) {
+  seqT.forEach(clearTimeout); seqT = []; seqEnd = 0;
   const box = document.getElementById('scoreContainer');
-  if (!parsed) { box.innerHTML = `<span class="muted">${T('Placar indisponível.', 'Scoreboard unavailable.', 'Marcador no disponible.')}</span>`; return; }
+  if (!parsed) { displayed = null; box.innerHTML = `<span class="muted">${T('Placar indisponível.', 'Scoreboard unavailable.', 'Marcador no disponible.')}</span>`; return; }
   // modo anônimo é agregado: filtro de linha não se aplica, então a barra sai de cena (senão
   // ficaria um contador mentindo sobre um placar que não mostra times)
   const fb = document.getElementById('scoreFilters');
   if (fb) fb.classList.toggle('hidden', !!anonMode);
-  if (anonMode) { renderAnon(aggregateOf(parsed)); return; }
+  if (anonMode) { displayed = null; renderAnon(aggregateOf(parsed)); return; }
+  const key = [cohortView, parsed.mode, (parsed.probShorts || []).join(',')].join('|');
+  const anim = fromPoll === true && motionOn() && !!displayed && key === boardKey && !document.hidden;
+  boardKey = key;
+  // placar grande: menos quadros — cada um redesenha a tabela inteira (~125 ms com 600 times, ~380 ms com 2.000,
+  // medido em 15/12/2026); acima de 800 linhas, um quadro só (a linha ainda desliza e o balão ainda sobe)
+  const n = (parsed.teams || parsed.rows || []).length;
+  const steps = anim ? planSteps(displayed, parsed, { max: n > 800 ? 1 : n > 300 ? 3 : 10 }) : [parsed];
+  paintBoard(steps[0], anim);
+  // espaçamento: a sequência inteira cabe em ~12 s (o poll seguinte vem em 30–60 s)
+  const gap = Math.max(900, Math.min(1600, 12000 / Math.max(1, steps.length - 1)));
+  steps.slice(1).forEach((st, i) => seqT.push(setTimeout(() => paintBoard(st, motionOn() && !document.hidden), gap * (i + 1))));
+  seqEnd = steps.length > 1 ? Date.now() + gap * (steps.length - 1) : 0;
+}
+const motionOn = () => !noAnim && !reducedMotion();
+
+// paintBoard(state, anim) — desenha UM quadro. Com `anim`: as linhas saem de onde estavam (FLIP), as células que
+// mudaram ganham o efeito e o acerto solta um balão.
+function paintBoard(state, anim) {
+  const box = document.getElementById('scoreContainer');
+  const oldWrap = box.querySelector('.board-wrap');
+  const before = anim && oldWrap ? snapRows(oldWrap) : null;
+  const prevCells = anim && oldWrap ? cellsOf(oldWrap.querySelector('table.score')) : null;
   const opts = { searchTerm, regionFn: combinedFilterFn(), genPlace, classified,
     showPhotos: !frozenView,   // 📷 só com o placar ABERTO (R4)
+    medal: state._frame ? null : medalFn(state),   // quadro do meio da sequência: posições de passagem, sem medalha
     style: (basic && basic.balloon_style) === 'fill' ? 'fill' : 'icon' };
   let table;
-  if (parsed.mode === 'icpc') table = renderICPC(parsed, opts);
-  else if (parsed.mode === 'obi') table = renderOBI(parsed, opts);
-  else table = renderGeneric(parsed, opts);
-  box.innerHTML = '';
+  if (state.mode === 'icpc') table = renderICPC(state, opts);
+  else if (state.mode === 'obi') table = renderOBI(state, opts);
+  else table = renderGeneric(state, opts);
   // .board-wrap (e NÃO .chart-wrap): o placar não rola para o lado — as larguras do
   // <colgroup> já garantem que tudo cabe, quebrando linha quando precisa.
-  box.append(el('div', { class: 'board-wrap' }, table));
+  const wrap = el('div', { class: 'board-wrap' }, table);
+  box.innerHTML = '';
+  box.append(wrap);
+  displayed = state;
   updateCount(Number(table.dataset.shown || 0), Number(table.dataset.total || 0),
     !!((searchTerm && searchTerm.trim()) || opts.regionFn));
-  animateMoves();
+  if (!anim) return;
+  const spawn = applyCellFx(cellChanges(prevCells, table, state.mode), { host: wrap, mode: state.mode,
+    color: (sn) => balloonColorHex(state.balloons || BALLOONS, sn) });
+  const dur = flipRows(table.tBodies[0], before, { trail: true });
+  releaseBalloons(wrap, spawn, dur ? dur * 0.55 : 120);
 }
 
-function currentOrder() {
-  if (!parsed) return [];
-  if (parsed.mode === 'icpc' || parsed.mode === 'obi') return parsed.teams.map(t => t.username);
-  if (parsed.iUser >= 0) return parsed.rows.map(r => r[parsed.iUser] || '');
-  return [];
+// a medalha de cada time neste placar, ou null: só ICPC, placar final, a classificação OFICIAL (o geral ou ele com
+// os convidados, que não consomem posição — placar paralelo de coorte tem outra classificação) e nunca o recorte do
+// .diretor (a posição dele é a do recorte). Com filtro, a medalha segue a posição oficial (t.place), não a do recorte.
+function medalFn(state) {
+  if (!MEDALS || !medalsFinal || frozenView || !state || state.mode !== 'icpc' || ROLE === 'diretor') return null;
+  if (cohortView && cohortView !== 'geral' && cohortView !== 'oficial') return null;
+  return (t) => medalOf(t.place, t.total, MEDALS);
 }
-function animateMoves() {
-  if (noAnim) { lastOrder = currentOrder(); return; }
-  const order = currentOrder();
-  const oldPos = {}; lastOrder.forEach((u, i) => { oldPos[u] = i; });
-  order.forEach((u, i) => {
-    if (oldPos[u] == null) return;
-    const row = document.getElementById('tr-team-' + String(u).replace(/\W/g, '_'));
-    if (!row) return;
-    if (oldPos[u] > i) { row.classList.add('placing-up'); setTimeout(() => row.classList.remove('placing-up'), 1100); }
-    else if (oldPos[u] < i) { row.classList.add('placing-down'); setTimeout(() => row.classList.remove('placing-down'), 1100); }
-  });
-  lastOrder = order;
+// true = virou final COM números (quem chama redesenha). Não segura o poll: roda depois do render.
+async function maybeMedals() {
+  if (medalsFinal || frozenView || ROLE === 'diretor' || !basic || !basic.end_time || serverNow() <= basic.end_time) return false;
+  if (Date.now() - medalsAt < 55000) return false;
+  medalsAt = Date.now();
+  try {
+    const r = await apiGet('/contest/medals?contest=' + encodeURIComponent(CONTEST), { contest: CONTEST, auth: isAuth });
+    if (r && r.final) { medalsFinal = true; MEDALS = r.geral || null; return !!MEDALS; }
+  } catch { /* sem a rota (servidor antigo, rede): sem medalha, como antes */ }
+  return false;
 }
 
 // posição de cada login no placar GERAL (a visão que ESTE espectador recebe sem `?view=`).
@@ -478,7 +525,10 @@ async function pollScore() {
     if (gen !== pollGen) return;
     // a mesma classificação nos dois placares (nada a informar) ⇒ não mostra a 2ª posição
     if (genPlace && parsed.teams.every(t => t.place == null || genPlace[t.username] === t.place)) genPlace = null;
-    renderFilters(); reRender();
+    renderFilters(); reRender(true);   // o ÚNICO render que anima (a prova andou)
+    // medalhas: o pedido não segura o placar. Se virou final no meio de uma sequência (o descongelamento chega com
+    // ela), o último quadro já sai com as medalhas; depois dela, um redesenho direto as põe.
+    if (/^icpc/.test(mode)) maybeMedals().then((on) => { if (on && gen === pollGen && Date.now() >= seqEnd) reRender(); });
   }
 
   pollOk();
@@ -536,6 +586,7 @@ async function boot() {
   const st = await status(CONTEST);
   isAuth = !!st.logged_in;
   mountContestUserChip(st);   // nome · login no cabeçalho, como nas outras páginas (issue #29)
+  ROLE = st.role || '';
   if (st.role === 'diretor') { const rh = document.getElementById('roleHelp'); if (rh) rh.classList.remove('hidden'); }
   mountSiteFooter().catch(() => {});
   document.getElementById('publicNotice').classList.toggle('hidden', isAuth);
@@ -562,7 +613,13 @@ async function boot() {
   //  UF com país, issue #21)
 
   // controles (busca, bandeira, universidade, sede e coorte vivem na barra: renderFilters)
-  document.getElementById('noAnim').addEventListener('change', (e) => { noAnim = e.target.checked; });
+  // a caixa nasce com o que o usuário escolheu da última vez; desligar no meio de uma sequência a encerra já
+  const na = document.getElementById('noAnim'); na.checked = noAnim;
+  na.addEventListener('change', (e) => {
+    noAnim = e.target.checked;
+    localStorage.setItem('moj_score_noanim_' + CONTEST, noAnim ? '1' : '0');
+    if (noAnim && seqT.length) reRender();
+  });
 
   // modo anônimo: forçado pelo contest (não-admin não desliga) ou alternável localmente
   forcedAnon = !!(basic && basic.score_anon);

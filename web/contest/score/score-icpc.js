@@ -75,13 +75,20 @@ export function parseICPC(lines, balloons, secs, guestNum) {
     return t;
   });
 
-  // colocações com empates (placar já vem ORDENADO; só numera). Empate REAL = os três
-  // critérios iguais: resolvidos + penalidade + minuto do último AC.
-  // RANKING DE COMPETIÇÃO (2026-08-31, achado do Carlos na LATAM): empatado COMPARTILHA a
-  // posição e CONSOME — N empatados em 1106 ⇒ o próximo é 1106+N, nunca 1107 (a numeração
-  // era DENSA: o grupo inteiro consumia uma posição só).
-  // CONVIDADO (coluna `guest`) aparece na linha certa pelo desempenho mas NÃO consome posição:
-  // a numeração oficial pula ele, então o pódio combinado bate com o placar oficial.
+  numberICPC(teams, guestNum);
+  return { mode: 'icpc', probShorts, teams, balloons, secs: !!secs, guestNumbering: !!guestNum };
+}
+
+// numberICPC(teams, guestNum) — carimba t.place/t.gplace numa lista JÁ ORDENADA. Fonte única: o parse a
+// usa no TXT do servidor e o placar ao vivo nos quadros intermediários do "uma por vez" (score-steps.js).
+// Colocações com empates. Empate REAL = os três critérios iguais: resolvidos + penalidade + minuto do
+// último AC.
+// RANKING DE COMPETIÇÃO (2026-08-31, achado do Carlos na LATAM): empatado COMPARTILHA a
+// posição e CONSOME — N empatados em 1106 ⇒ o próximo é 1106+N, nunca 1107 (a numeração
+// era DENSA: o grupo inteiro consumia uma posição só).
+// CONVIDADO (coluna `guest`) aparece na linha certa pelo desempenho mas NÃO consome posição:
+// a numeração oficial pula ele, então o pódio combinado bate com o placar oficial.
+export function numberICPC(teams, guestNum) {
   let seen = 0, prev = null, gseen = 0, gprev = null;
   teams.forEach((t) => {
     if (t.guest) {
@@ -99,8 +106,7 @@ export function parseICPC(lines, balloons, secs, guestNum) {
       ? prev.place : seen;
     prev = t;
   });
-
-  return { mode: 'icpc', probShorts, teams, balloons, secs: !!secs, guestNumbering: !!guestNum };
+  return teams;
 }
 
 // posição RELATIVA AO RECORTE (R1, 2026-08-30): numera os times VISÍVEIS derivando da
@@ -140,10 +146,21 @@ export function sliceFts(teams, probShorts) {
 function cellSolved(v) { return /^\d+\/\d+\/?\*?$/.test(v); }  // tries/minutes[*]
 function cellWait(v) { return /^\d+\/-/.test(v); }             // tries/-
 
+// MEDALHA na coluna # (placar ao vivo FINAL e cerimônia; números do telão, lib/medals.sh): o número da posição vira uma
+// pastilha ouro/prata/bronze. A cor nunca está sozinha: o title diz a medalha. `extra` = o que vem depois no title.
+const MEDAL_NAME = { ouro: () => T('Medalha de ouro', 'Gold medal', 'Medalla de oro'),
+  prata: () => T('Medalha de prata', 'Silver medal', 'Medalla de plata'), bronze: () => T('Medalha de bronze', 'Bronze medal', 'Medalla de bronce') };
+export const medalName = (mk) => (MEDAL_NAME[mk] ? MEDAL_NAME[mk]() : '');
+export function medalSpan(txt, mk, extra = '', isNew = false) {
+  return el('span', { class: 'mo-med mo-med-' + mk + (isNew ? ' mo-med-new' : ''), title: medalName(mk) + (extra ? ' · ' + extra : '') }, String(txt));
+}
+
 export function renderICPC(parsed, opts) {
   // teamExtra(t): gancho OPCIONAL — nó anexado à célula do time (a Participação Virtual põe o 📌 de
   // "escolhido" na linha virtual); o placar oficial não o usa.
-  const { searchTerm = '', regionFn = null, genPlace = null, style = 'icon', showPhotos = false, classified = null, teamExtra = null } = opts || {};
+  // medal(t): OPCIONAL — 'ouro'|'prata'|'bronze'|null pela posição OFICIAL (t.place); só o placar ao vivo final o passa
+  const { searchTerm = '', regionFn = null, genPlace = null, style = 'icon', showPhotos = false, classified = null, teamExtra = null,
+    medal = null } = opts || {};
   let teams = filterTeams(parsed.teams, searchTerm);
   if (regionFn) teams = teams.filter(regionFn);
 
@@ -182,8 +199,12 @@ export function renderICPC(parsed, opts) {
   const tb = el('tbody');
   teams.forEach(t => {
     // linha VIRTUAL (shared/virtual-board.js): é um convidado com marca própria; `you` = quem está olhando
-    const tr = el('tr', { id: 'tr-team-' + t.username.replace(/\W/g, '_'),
+    // data-u = o login CRU: é a chave do movimento (score-motion.js) — o `id` sanitizado colide
+    const tr = el('tr', { id: 'tr-team-' + t.username.replace(/\W/g, '_'), 'data-u': t.username,
       class: (t.guest ? 'guest-row' : '') + (t.virtual ? ' virtual-row' : '') + (t.you ? ' you-row' : '') + (t.pinned ? ' pinned-row' : '') });
+    // LÍDER (fundo dourado): o 1º do placar exibido — com filtro, o 1º do recorte —, se já resolveu algo
+    const shownPlace = filtered ? (!t.guest ? sliceMap.get(t.username) : null) : (t.guest ? null : t.place);
+    if (shownPlace === 1 && Number(t.total) > 0) tr.classList.add('lead-row');
     // convidado não tem posição oficial: "–" — ou, com GUEST_NUMBERING (flag g), a posição na
     // SEQUÊNCIA PRÓPRIA dos convidados, em itálico (issue #25)
     const gcell = () => (t.gplace != null)
@@ -191,14 +212,15 @@ export function renderICPC(parsed, opts) {
           ? T('posição que esta participação virtual ocuparia (não conta na oficial)', 'place this virtual participation would take (not in the official ranking)', 'posición que ocuparía esta participación virtual (no cuenta en la oficial)')
           : T('posição entre os convidados (não conta na oficial)', 'position among guest teams (not in the official ranking)', 'posición entre los equipos invitados (no cuenta en la oficial)') }, String(t.gplace))
       : '–';
+    const mk = medal && !t.guest ? medal(t) : null;
     if (filtered) {
       const sp = !t.guest ? sliceMap.get(t.username) : null;
-      tr.append(el('td', { class: 'cl-place' }, sp != null ? String(sp) : gcell(),
+      tr.append(el('td', { class: 'cl-place' }, sp != null ? (mk ? medalSpan(sp, mk, T(t.place + 'º no placar completo', '#' + t.place + ' in the full scoreboard', t.place + 'º en el marcador completo')) : String(sp)) : gcell(),
         !t.guest && t.place != null ? el('span', { class: 'plg',
           title: T('Posição no placar completo (sem o filtro)', 'Position in the full scoreboard (without the filter)', 'Posición en el marcador completo (sin el filtro)') }, String(t.place)) : null));
     } else {
       const gp = genPlace && !t.guest ? genPlace[t.username] : null;
-      tr.append(el('td', { class: 'cl-place' }, t.guest ? gcell() : String(t.place),
+      tr.append(el('td', { class: 'cl-place' }, t.guest ? gcell() : (mk ? medalSpan(t.place, mk) : String(t.place)),
         gp != null ? el('span', { class: 'plg',
           title: T('Posição no placar geral', 'Position in the overall scoreboard', 'Posición en el marcador general') }, String(gp)) : null));
     }
@@ -264,7 +286,7 @@ export function renderICPC(parsed, opts) {
         const color = balloonColorHex(parsed.balloons, sn);
         // valor dentro de .pv: é o que ganha fonte menor (e no celular sai de cena, dando
         // lugar ao ✓ — os números ficam no title).
-        const td = el('td', { class: 'cell ok', title: cellTitle(sn, shown, T) },
+        const td = el('td', { class: 'cell ok', title: cellTitle(sn, shown, T), 'data-sn': sn, 'data-v': v },
           fts ? el('span', { class: 'fts' }, '★') : null,
           style === 'icon' && color ? balloonDot(color) : null,
           el('span', { class: 'pv' }, shown));
@@ -276,13 +298,13 @@ export function renderICPC(parsed, opts) {
         tr.append(td);
       } else if (cellWait(v)) {
         // `tries/-?` (c-frz) = congelado com resultado escondido: no celular vira "?", não ✗
-        tr.append(el('td', { class: 'cell c-try prob-wait-cell' + (cellFrozen(v) ? ' c-frz' : ''), title: cellTitle(sn, v, T) },
+        tr.append(el('td', { class: 'cell c-try prob-wait-cell' + (cellFrozen(v) ? ' c-frz' : ''), title: cellTitle(sn, v, T), 'data-sn': sn, 'data-v': v },
           el('span', { class: 'pv' }, v)));
       } else {
-        tr.append(el('td', { class: 'cell', title: sn }, el('span', { class: 'pv' }, v)));
+        tr.append(el('td', { class: 'cell', title: sn, 'data-sn': sn, 'data-v': v }, el('span', { class: 'pv' }, v)));
       }
     });
-    tr.append(el('td', { class: 'cell tot' }, t.total));
+    tr.append(el('td', { class: 'cell tot', 'data-sn': '_tot', 'data-v': t.total }, el('span', { class: 'tv' }, t.total)));
     tr.append(el('td', { class: 'cell pen' }, el('span', { class: 'pv' }, t.penalty)));
     tb.append(tr);
   });

@@ -623,6 +623,29 @@ Deploy: `docs/DEPLOY.md`. Docs em HTML: `bash docs/build-html.sh`.
   conteúdo. O `.gz` só é usado quando **não é mais velho** que o `.txt` (build que falhou no meio
   não pode servir placar de outro instante) e **nunca** no recorte por sede (`scope=mine` filtra
   linhas). Teste: `smoke-contest-score-serve.sh`.
+- **PLACAR AO VIVO SE MOVE UMA MUDANÇA POR VEZ** (15/12/2026): o poll vira quadros (`score-steps.js` `planSteps`, PURO:
+  sem acerto novo primeiro, depois um acerto por quadro na ordem do instante; o ÚLTIMO quadro é o placar do servidor
+  intocado — a ordem do meio é só encenação) desenhados por FLIP (`score-motion.js`: linha desliza por `data-u`, célula
+  muda por `data-sn`/`data-v`, balão sobe no acerto, líder dourado `lead-row`). Só o poll anima; filtro/busca/caixa
+  desenham direto. Classe nova do movimento = prefixo `mo-` (o `ui.css` vai inlinado no relatório). Placar grande = menos
+  quadros (> 800 linhas: um). Teste: `smoke-score-steps.gjs.sh`. Doc: `docs/SCOREBOARD.md` "Movimento do placar ao vivo".
+- **CERIMÔNIA DE REVELAÇÃO = UM ENVIO POR ESPAÇO + TELA DA FOTO** (15/12/2026, `reveal.html`/`reveal.js`, visual de telão):
+  a LÓGICA é pura em `reveal-model.js` (ordem `sortICPC`+`numberICPC`, as do placar ao vivo; a foto anuncia a posição
+  FINAL do completo; no fim cada time encaixa nos números do completo) e a página só desenha e marca o tempo. A
+  sequência vem de `/contest/reveal-runs` (`pre`/`post` por célula; mesma decisão do `score.sh` — rota nova que mostra
+  dado pós-freeze herda ESSE gate, papel a papel, testado contra o `X-MOJ-Frozen` no `smoke-reveal-runs.sh`) e só vale
+  onde fecha com o par congelado × completo; senão a célula abre num passo. A contagem "a revelar" é a do CONGELADO
+  (`F − pre`): encolher antes da hora entrega o acerto. Nos passos a tabela NÃO é refeita (célula, linha, coluna #;
+  600 times). Testes: `smoke-reveal-model.gjs.sh`, `smoke-reveal-runs.sh`. Doc: `docs/SCOREBOARD.md` "Cerimônia de
+  revelação".
+  **MEDALHAS** (mesmo dia): números = a ÚLTIMA colocação de cada medalha; Geral = o placar `view:public` da mesa do
+  telão lido CRU (`md_geral`, nunca o `an_cfg`, que inventa 1/2/3); por sede = `site-medals.json` (a mesa define, o
+  `.cstaff` ajusta a DELE — sede pela SESSÃO, só escopo de UMA sede); rota `/contest/medals` (rota própria: `basic` e
+  `score` são espelhados no porteiro); quem leva = `medalOf` (`reveal-model.js`), única para a cerimônia e o placar ao
+  vivo, que só mostra no FINAL (`final` do servidor; o pedido roda DEPOIS do desenho, nunca segura o poll, e a medalha
+  nunca entra num quadro do meio da sequência). A cerimônia relê os números a cada 15 s até o 1º passo (a mesa muda
+  depois que a página abriu; a caixa do chefe não pisa no que ele digita). O `.diretor` nunca tem medalha (revela o
+  RECORTE). Testes: `smoke-medals.sh`, `smoke-score-medals.gjs.sh`.
 - **Placar NUNCA rola para o lado** (contest, revelação e relatório usam o MESMO CSS em
   `ui.css`): `table-layout:fixed` + `<colgroup>` com frações (`score-cols.js` carimba
   `--nprob`; o CSS divide), número da célula em `.pv` com fonte menor, e no celular (≤640px)
@@ -2317,6 +2340,15 @@ mexa na outra. O índice separa as coleções por `\u001f` (nome é texto livre:
   exemplos, prontidão "Sem exemplos"). A linha NÃO entra no tl-checksum (não recalibra). Pacotes antigos:
   `server/bin/sample-flag-migrate.sh [--apply]` (dry-run; põe a linha no COMEÇO do conf, tira o `samples`,
   commita como `moj` e reindexa). Teste: `smoke-sample-flag.sh` + seção SAMPLE=no do `smoke-statement-langs.sh`.
+- **OS BYTES DOS TESTES NO EDIT** (16/12/2026; achado da sessão do artigo: o `xor` perdeu num push a saída VAZIA do
+  teste N=0 — todo envio deu Judge Error — e o `base32-riscv` ganhou `\n` em 20 entradas): o `apply_problem_fields`
+  tirava o teste velho do lugar ANTES de perguntar se a saída existia. Hoje exemplos e ocultos passam pelo staging
+  (`$_t/oldsin|oldsout`, `$_t/oldin|oldout`) e pelo `_put_test`: o MESMO texto do pacote (a menos dos `\n` do fim,
+  `_same_nl`) = `mv` do arquivo velho, bytes intactos (decisão do Ribas: push de clone intocado não muda teste); novo ou
+  alterado = normalizado (`nl1`); saída vazia de teste que existia fica, e a de teste novo é gravada quando o pacote tem
+  saída esperada (`_PT_HAS_OUT`, medido ANTES do staging; interativo sem nenhuma = não). O renome por grupo lê o
+  staging pelo nome de ANTES (`onm`). Do lado do juiz, saída ausente = vazia (mojtools `build-and-test.sh`). Teste:
+  `smoke-problem-edit-bytes.sh`.
 - **TESTE COM ENTRADA EM DIRETÓRIO** (`tests/input/<nome>/` + `tests/output/<nome>`, lido pelo `run.sh` do pacote;
   08/12/2026, PDDL/SAS de compiladores#*; formato no `docs/PACOTE.md`): o juiz sempre julgou; o EDIT apagava. O
   `apply_problem_fields` movia todo `tests/input/*` p/ o staging e só restaurava ARQUIVO — um Salvar do editor (que

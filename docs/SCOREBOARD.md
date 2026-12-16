@@ -407,7 +407,7 @@ Em 28/09/2026, sobre os dados de produção (LATAM, mdp-teste e esquenta): **zer
   "PDA"…; tooltip: etapa · via · sede) no placar ao vivo E no relatório (que também gera `classificados.html`, uma
   seção por estágio). Rascunho só o admin vê. Ver `docs/CLASSIFICACAO.md`.
 - **Empate compartilha a posição e CONSOME (ranking de competição, 2026-08-31)**: N times
-  empatados (icpc: total+penalty+lastac; obi: mesmo total; cerimônia: solved+penalty)
+  empatados (icpc e cerimônia: total+penalty+lastac; obi: mesmo total)
   mostram a MESMA posição e o próximo classificado vem N abaixo (1-2-2-4, nunca 1-2-2-3 —
   era a numeração DENSA que o Carlos flagrou na LATAM: grupo em 1106 e o seguinte em 1107).
   Vale na numeração geral, no `.plg`, no recorte renumerado (slicePlaces + o JS inline do
@@ -429,6 +429,75 @@ Em 28/09/2026, sobre os dados de produção (LATAM, mdp-teste e esquenta): **zer
   com a sede gravada de cada time, do `/contest/teams`): a sede gravada vence, senão a regex mais
   funda; o pai soma os filhos; recorte pela regex. Sede guardada no navegador ({nome, regex}) é
   resolvida p/ o nó; sem nó correspondente, vale o casamento antigo (nome OU regex).
+- **Movimento do placar ao vivo (15/12/2026; pedido do Ribas, no estilo da apresentação animada do MOJ)**: cada poll
+  que traz mudança vira uma SEQUÊNCIA de quadros, **uma mudança por vez** (`score-steps.js`, `planSteps`, função pura):
+  o que não traz acerto novo (tentativa, congelado) sai junto no 1º quadro, sem mover linha; os acertos saem na ordem
+  do instante do acerto (`probSecs`, o mais antigo dos novos daquele time). Os quadros do meio são reordenados e
+  renumerados NO NAVEGADOR com a regra do gerador (icpc: total ↓, penalidade ↑, último AC ↑; obi: total ↓; empate =
+  a ordem que está na tela) por `numberICPC`/`numberOBI` — as MESMAS funções do parse, então empate e convidado
+  numeram igual —, e o ÚLTIMO quadro é o placar do servidor intocado: a classificação que fica é a dele. Placar
+  grande ganha menos quadros (cada um redesenha a tabela: ~125 ms com 600 times, ~380 ms com 2.000): até 300 linhas,
+  até 10; até 800, 3; acima, um só. Intervalo entre quadros: 12 s ÷ (quadros − 1), entre 0,9 e 1,6 s.
+  O desenho de cada quadro (`score-motion.js`) é FLIP: a posição de cada linha (`data-u` = login) antes e depois do
+  render, a diferença vira `translateY` com transição (só perto da tela; quem vem de longe entra pela borda). Quem
+  sobe fica por cima, com sombra (`mo-mv mo-up`), e deixa um rastro verde (`mo-trail`); a célula muda por
+  `data-sn`/`data-v`: acerto novo = brilho + o ponto infla (`mo-ac`) e, fora do OBI, um BALÃO desenhado da cor do
+  problema SOBE da célula (`.mo-sky` dentro do `.board-wrap`; até 8 por quadro; a posição é calculada ANTES do FLIP,
+  senão a linha ainda está no lugar antigo); tentativa nova = tremida vermelha (`mo-wa`); o resto, um pulo (`mo-pop`);
+  ★ nova gira. O ponto da cor fica na célula; o balão grande existe só no instante do acerto. O 1º colocado (na
+  numeração mostrada, inclusive no recorte) tem fundo dourado (`lead-row`) — também sem animação. Só o POLL anima:
+  filtro, busca, ordenação, anônimo e a caixa redesenham direto e matam a sequência em curso; não anima no 1º render,
+  com a aba oculta, com `prefers-reduced-motion`, nem quando muda a coorte/modo/problemas. "Desabilitar animação"
+  (`moj_score_noanim_<contest>` no localStorage) vale em TODOS os modos. CSS no `ui.css` (bloco "MOVIMENTO DO
+  PLACAR", tudo `mo-*`: o ui.css vai inlinado no relatório, que não tem as classes). Testes: `smoke-score-steps.gjs.sh`
+  (o planejador) e os do placar (`smoke-score-poll.gjs.sh` etc.); o movimento em si foi conferido no Chrome e no Firefox.
+- **Cerimônia de revelação (`reveal.html`, 15/12/2026; mesmo protótipo aprovado)**: visual de TELÃO (escuro, fontes do
+  sistema) e o MESMO movimento do placar ao vivo (`score-motion.js`, agora com a opção `view`: a caixa com rolagem da
+  cerimônia no lugar da janela). Revela de baixo para cima, **um envio por Espaço**: o 1º Espaço destaca a célula
+  pendente mais à esquerda; cada Espaço seguinte abre UM envio pós-freeze — o errado conta (a célula mostra
+  `<erros já conhecidos> ✗ / <a revelar> ?`), o aceito resolve: o balão sobe e, ~0,85 s depois, o time sobe (a câmera vai
+  junto e volta ao cursor). A contagem "a revelar" é a do CONGELADO (`F − pre`, com as tentativas depois do acerto):
+  encolher antes da hora deixaria a plateia deduzir o acerto; quando o aceito abre, a sobra some. Time sem mais nada a
+  revelar = posição FIXADA: a **tela da foto** (foto do time; sem foto, o brasão da instituição; sem os dois, o nome),
+  com a posição FINAL do servidor, problemas, penalidade e a linha do time embaixo, tocando a música do time
+  (`/contest/team-music`, que já devolve a padrão do contest); Espaço fecha e o cursor sobe; no Auto a foto espera a
+  música, até 15 s; o 1º colocado (não convidado) ganha a faixa de campeão e os balões. A sequência vem da rota
+  **`/contest/reveal-runs`** (`{freeze, runs:{login:{letra:{pre, post:"NNY"}}}}`, só para quem recebe o completo — a
+  MESMA decisão do `score.sh`; `scope=mine` recorta à sede do `.cstaff`): `pre` = tentativas que contam antes do freeze
+  (−1 = há envio pré-freeze ainda sem veredicto), `post` = os veredictos pós-freeze que contam, na ordem, até o 1º
+  aceito (`Y` aceito, `N` errado que conta; CE e o que o `PENALTY_VERDICTS` não conta ficam de fora). A VERDADE continua
+  sendo o par congelado × completo: a lógica é PURA em `reveal-model.js` (ordem por `sortICPC` + `numberICPC`, as do
+  placar ao vivo — empate em total/penalidade/último AC divide a posição; no fim, cada time ENCAIXA nos números do
+  completo), e a célula cuja sequência não fecha com as duas visões (ou com `?`, ou sem a rota) abre num passo só, como
+  antes. Nos passos a tabela não é refeita: muda a célula, a linha que sobe e a coluna # (cerimônia inteira com 600
+  times no Chrome: as tarefas longas, acima de 50 ms, caíram de 1.454, mediana 152 ms, para 8). Célula resolvida nas
+  duas visões que difere só pela ★ (a estrela depende da visão) não é passo: vale o completo desde o início. Testes: `smoke-reveal-model.gjs.sh` (ordem e posições finais = completo, uma foto por time, convidado sem
+  posição, contagem pelo congelado, passo único, ★), `smoke-reveal-runs.sh` (a rota: mesma decisão do placar papel a
+  papel, regras da sequência, recortes, > 128 KiB, e PONTA A PONTA: os placares do `build.sh` + a rota pelo modelo, sem
+  nenhuma célula cair no passo único, também com `PENALTY_VERDICTS` próprio); a tela foi conferida no Chrome e no Firefox (14 e 600 times).
+- **Medalhas (15/12/2026; números da mesa do telão)**: ouro, prata e bronze são a ÚLTIMA colocação que recebe cada
+  medalha (empate divide: dois em 2º com prata até o 2º levam os dois). Quem não resolveu nada e convidado não levam.
+  Os números vêm de dois lugares (`lib/medals.sh`, rota **`/contest/medals`**): o placar **Geral** da mesa do telão
+  (`animeitor.json`, o placar de origem `{kind:"view", id:"public"}`, lido CRU — sem placares salvos na mesa = sem
+  medalhas, nunca o 1/2/3 da proposta) e, por SEDE, `contests/<c>/site-medals.json` (`{"<sede em minúsculas>":
+  {name, ouro, prata, bronze, by, at}}`): a mesa define todas (cartão 🏅 na página do telão, `medals-section.js`) e o
+  chefe de sede (`.cstaff`) ajusta a DELE numa caixa da página da revelação, antes do 1º passo — inclusive antes de a
+  revelação ser liberada. A sede do chefe vem da sessão (o escopo `region:<nome>` do `staff-filters.json`); escopo que
+  não é UMA sede (regex, várias) = revelação sem medalha e nenhuma escrita. Sede sem números = sem medalhas. Toda
+  mudança vai ao audit (`site-medals`). É config: a troca de rodada não mexe. **Onde aparece:** (1) na cerimônia, a
+  medalha CAI na tela da foto, ao lado da posição, e fica na linha do time (pastilha na coluna #, no lugar do 🏆);
+  admin/juiz/telão usam os números do Geral, o chefe os da sede pela posição DENTRO dela, e o `.diretor` (que revela o
+  recorte dele) fica sem; a página relê os números a cada 15 s até o 1º passo (a mesa pode mudá-los depois que ela
+  abriu; o que o chefe está digitando não é trocado) e a partir dele valem os daquele instante (`setMedals` só
+  antes); (2) no placar ao vivo, só no placar FINAL — o servidor diz quando (`final` = acabou para todas as sedes e
+  sem congelamento em vigor; a página pergunta depois do fim, no máx. 1×/min, até ser final, sem segurar o poll: a
+  resposta chega depois do desenho; o descongelamento vem com uma sequência de quadros e a medalha só entra no ÚLTIMO,
+  o placar do servidor) —, no modo ICPC, na classificação oficial (padrão, `geral`, `oficial`; placar paralelo de coorte não),
+  nunca para o `.diretor`; com filtro, a medalha segue a posição oficial (o title diz qual). A regra de quem leva é UMA
+  função, `medalOf` (`reveal-model.js`), usada pelas duas telas. Fora: o relatório offline. Testes: `smoke-medals.sh`
+  (a rota: Geral cru, `final`, sede do chefe, escrita, validação, audit), `smoke-reveal-model.gjs.sh` (empate, convidado,
+  a medalha fica, números do início), `smoke-score-medals.gjs.sh` (quando o placar ao vivo mostra); as telas foram
+  conferidas no Chrome (14 e 600 times).
 - **Modo anônimo** (`SCORE_ANON=1` no conf, ou toggle local): esconde o desempenho individual e
   mostra agregado — participantes, **quartis** por nº de problemas resolvidos, distribuição e
   resolvedores por problema. **Com `SCORE_ANON=1` o corte é da API** (03/10/2026): quem não é da organização

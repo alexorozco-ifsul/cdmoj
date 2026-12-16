@@ -1,4 +1,4 @@
-<!-- i18n-source: PACOTE.md blob:775512e83ee4ac4303e26568c7add4b3a692b74f -->
+<!-- i18n-source: PACOTE.md blob:332f37f28349e7337f37435e9c708b1a28fa1549 -->
 # MOJ: el paquete de problema (formato canónico)
 
 > **Nota de traducción.** Este manual es una traducción del original en portugués. Las herramientas de línea de comandos (`moj`, `moj-contest`, `moj-comp`) muestran sus mensajes en portugués, y los ejemplos de comandos son idénticos al original.
@@ -253,6 +253,15 @@ Los ejemplos son todos los archivos que empiezan con `sample`, ordenados por `ls
 declaración de que el problema no tiene ejemplo (`SAMPLE=no`, abajo). **Una prueba oculta nunca aparece
 como ejemplo**, ni siquiera cuando falta `sample*`.
 
+**Los bytes de las pruebas en el editor y en `moj push`.** Una prueba nueva o modificada se guarda con
+exactamente un `\n` al final. Una prueba que llega con el mismo texto que ya está en el paquete (salvo los
+`\n` del final) se queda con los bytes de antes: el push de un clon intacto no toca ninguna prueba, y una
+entrada sin `\n` final sigue sin él. La **salida esperada vacía** se queda (una prueba que no imprime nada
+es legítima), y una prueba nueva con salida vacía recibe el archivo cuando el paquete tiene salidas
+esperadas (en el interactivo sin ninguna, no). Para cambiar solo los bytes del final de una prueba, envía
+el paquete (`moj upload`), que guarda byte a byte. Si aun así falta la salida esperada de una prueba, el
+juez la compara como vacía (antes daba Judge Error); la validación sigue reprobando la prueba sin par.
+
 #### Problema sin ejemplo: `SAMPLE=no`
 
 En algunos problemas, la entrada y la salida de ejemplo no tienen sentido para el estudiante:
@@ -380,8 +389,11 @@ La calibración verifica cada solución contra esta tabla (sección 10, "Solucio
 editor, en el Panel y en `moj calib`/`moj check`.
 
 En la práctica, pon una `good` en cada lenguaje que quieras que el estudiante pueda usar. El tiempo límite se
-calibra **por lenguaje**, y un lenguaje sin solución `good` aceptada simplemente no obtiene
-tiempo límite en ese juez (el estudiante no puede usarlo).
+calibra **por lenguaje**, y un lenguaje sin solución `good` aceptada no obtiene tiempo límite propio en
+ese juez: el estudiante todavía puede enviar en él (eso lo decide la lista de lenguajes), pero se juzga
+con el TL por defecto de la tabla, el `default` — el MENOR entre los lenguajes calibrados (con
+`TLUNIFIED=y`, el único; el `TLOVERRIDE[default]` gana sobre los dos). Para un lenguaje más lento que el
+más rápido de las `good`, eso suele ser un TLE injusto.
 
 **Guardar CUALQUIER solución hace que el juez busque el paquete de nuevo** (es el `pkg_version` de la sección 10),
 así que "Guardar" + "Calibrar" ejecuta el `sols/` que acabas de escribir. Solo `good/` afecta el TL.

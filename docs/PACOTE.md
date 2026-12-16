@@ -248,6 +248,15 @@ Os exemplos são todos os arquivos que começam com `sample`, ordenados por `ls 
 declaração de que o problema não tem exemplo (`SAMPLE=no`, abaixo). **Teste oculto nunca aparece
 como exemplo**, nem quando falta `sample*`.
 
+**Os bytes dos testes no editor e no `moj push`.** Teste novo ou alterado é gravado com exatamente um
+`\n` no fim. Teste que chega com o mesmo texto que já está no pacote (a menos dos `\n` do fim) fica com
+os bytes de antes: o push de um clone intocado não mexe em teste nenhum, e uma entrada sem `\n` final
+segue sem. A **saída esperada vazia** fica (um teste que não imprime nada é legítimo), e um teste novo
+com saída vazia ganha o arquivo quando o pacote tem saída esperada (no interativo sem saída nenhuma, não).
+Para mudar só os bytes do fim de um teste, envie o pacote (`moj upload`), que grava byte a byte. Se
+mesmo assim faltar a saída esperada de um teste, o juiz a compara como vazia (antes dava Judge Error); a
+validação continua reprovando o teste sem par.
+
 #### Problema sem exemplo: `SAMPLE=no`
 
 Em alguns problemas, entrada e saída de exemplo não fazem sentido para o aluno:
@@ -370,8 +379,11 @@ A calibração confere cada solução contra essa tabela (seção 10, "Soluçõe
 editor, no Painel e no `moj calib`/`moj check`.
 
 Na prática, ponha uma `good` em cada linguagem que você quer que o aluno possa usar. O tempo-limite é
-calibrado **por linguagem**, e uma linguagem sem solução `good` aceita simplesmente não ganha
-tempo-limite naquele juiz (o aluno não consegue usá-la).
+calibrado **por linguagem**, e uma linguagem sem solução `good` aceita não ganha tempo-limite próprio
+naquele juiz: o aluno ainda pode enviar nela (quem decide isso é a lista de linguagens), mas ela é
+julgada pelo TL padrão da tabela, o `default` — o MENOR entre as linguagens calibradas (com
+`TLUNIFIED=y`, o único; o `TLOVERRIDE[default]` vence os dois). Para uma linguagem mais lenta que a mais
+rápida das `good`, isso costuma ser TLE injusto.
 
 **Salvar QUALQUER solução manda o juiz buscar o pacote de novo** (é o `pkg_version` da seção 10),
 então "Salvar" + "Calibrar" roda o `sols/` que você acabou de escrever. Só `good/` mexe no TL.

@@ -1,4 +1,4 @@
-<!-- i18n-source: MANUAL-CONTEST.md blob:fb069beea93d0fab2dbb7fab72933cf26cc2c428 -->
+<!-- i18n-source: MANUAL-CONTEST.md blob:c3309852abf7dbffe4bb8ddd5a8e6697ab3a726d -->
 # MOJ: Manual del competidor (competencia)
 
 > **Nota de traducción.** Este manual es una traducción del original en portugués. Las herramientas de línea de comandos (`moj`, `moj-contest`, `moj-comp`) muestran sus mensajes en portugués, y los ejemplos de comandos son idénticos al original.
@@ -254,12 +254,19 @@ La columna (o enlace) **Log** abre el informe de la evaluación. En competencias
 > inscritos y nada más, sin ninguna columna de problema. Es a propósito: cuántos problemas tiene la
 > competencia también es una sorpresa.
 
-El marcador se actualiza solo y anima a quien sube y a quien baja. Tiene:
+El marcador se actualiza solo y muestra los cambios **uno por vez**, en el orden en que ocurrieron:
+la fila de quien subió se desliza hasta su nuevo lugar, la celda del acierto brilla y un globo del
+color del problema sube desde ella; el intento equivocado parpadea en rojo. El primer lugar tiene el
+fondo dorado. Después de que la competencia termina y el marcador se descongela, los medallistas (según
+los números que definió la organización) reciben una medalla de oro, plata o bronce en la columna de la
+posición. Tiene:
 
 - Una barra de **filtros**: qué marcador (cuando la competencia tiene cohortes: *oficial* × *invitados*,
   o *equipos* × *individual*), bandera, universidad, sede y una **búsqueda** por equipo, universidad
-  o usuario. Filtrar **no renumera** a nadie: las posiciones siguen siendo las del marcador completo, y
-  un contador muestra cuántas filas quedaron.
+  o usuario. Bandera, universidad, sede y búsqueda **renumeran el recorte**: el número grande es la
+  posición dentro del filtro y el pequeño al lado, la del marcador completo; la ★ de primero en
+  resolver pasa a ser la del recorte; y un contador muestra cuántas filas quedaron. En cambio, elegir el
+  marcador trae el marcador de esa cohorte, con su propia numeración.
 - Casillas para **desactivar la animación** y para el modo **Anónimo** (la competencia puede dejarlo
   activado a la fuerza; en ese caso no puedes desmarcarlo).
 

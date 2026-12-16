@@ -242,12 +242,19 @@ A coluna (ou link) **Log** abre o relatório do julgamento. Em provas no modo **
 > **Antes de a prova começar** o placar é uma **vitrine**: mostra os times inscritos e mais nada —
 > sem nenhuma coluna de problema. É de propósito: quantos problemas a prova tem também é surpresa.
 
-O placar se atualiza sozinho e anima quem sobe e quem desce. Ele tem:
+O placar se atualiza sozinho e mostra as mudanças **uma por vez**, na ordem em que aconteceram: a
+linha de quem subiu desliza até o novo lugar, a célula do acerto brilha e um balão da cor do
+problema sobe dela; a tentativa errada pisca em vermelho. O 1º colocado fica com o fundo dourado.
+Depois que a prova termina e o placar é descongelado, os medalhistas (pelos números que a organização
+definiu) ganham uma medalha de ouro, prata ou bronze na coluna da posição.
+Ele tem:
 
 - Uma barra de **filtros**: qual placar (quando a prova tem coortes — *oficial* × *convidados*,
   ou *times* × *individual*), bandeira, universidade, sede e uma **busca** por time, universidade
-  ou login. Filtrar **não renumera** ninguém: as posições continuam as do placar inteiro, e um
-  contador mostra quantas linhas sobraram.
+  ou login. Bandeira, universidade, sede e busca **renumeram o recorte**: o número grande é a posição
+  dentro do filtro e o pequeno ao lado, a do placar inteiro; a ★ de primeiro a resolver passa a ser a
+  do recorte; e um contador mostra quantas linhas sobraram. Já a escolha do placar traz o placar daquela
+  coorte, com a numeração dele.
 - Caixas para **desligar a animação** e para o modo **Anônimo** (a prova pode deixá-lo ligado à
   força — aí você não desmarca).
 

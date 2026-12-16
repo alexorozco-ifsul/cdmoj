@@ -1,4 +1,4 @@
-<!-- i18n-source: MANUAL-STAFF.md blob:482b0613a28a6f5125dce185818d0a9610765466 -->
+<!-- i18n-source: MANUAL-STAFF.md blob:9f7eb788b545295008af5e6841311cf131ee4130 -->
 # MOJ: Manual del personal de sala (.staff y .cstaff)
 
 > **Nota de traducción.** Este manual es una traducción del original en portugués. Las herramientas de línea de comandos (`moj`, `moj-contest`, `moj-comp`) muestran sus mensajes en portugués, y los ejemplos de comandos son idénticos al original.
@@ -217,9 +217,30 @@ Conduces la ceremonia de revelación de tu sede, al estilo ICPC (de abajo hacia 
 2. Solo se desbloquea **después de que la competencia termina para todas las sedes** (el horario base más las prórrogas).
    Cuando el evento usa la **pantalla del Animeitor**, también espera que el operador de la pantalla **libere la
    revelación** (el mismo botón que libera el **Reveleitor**). Antes de eso, la pantalla dice que la revelación todavía no fue liberada.
-3. Revelas posición por posición, del último al primero.
-4. Toda celda con un intento después del congelamiento aparece con **?** (acierto o error), hasta que la revelas.
-   Después de revelada, el error queda en **rojo** y el acierto toma el color del globo.
+3. Revelas del último al primero. **Espacio** (o **→**, o el botón **⏭ Paso**) avanza un paso; **▶ Auto** avanza
+   solo. El cursor se detiene en cada equipo:
+   - el 1.er Espacio **resalta** la celda pendiente más a la izquierda;
+   - cada Espacio siguiente abre **un envío**: el equivocado cuenta como intento (la celda muestra cuántos errores ya
+     se conocen y cuántos envíos faltan por revelar); el aceptado resuelve el problema, el globo sube y el equipo sube
+     en el marcador, con la pantalla siguiéndolo;
+   - cuando no queda nada por revelar, la posición del equipo está **fija** y se abre la **pantalla de la foto**: la
+     foto del equipo en pantalla completa (sin foto, el escudo de la institución; sin ninguno de los dos, el nombre),
+     con la posición final, los problemas resueltos, la penalización y la fila del equipo abajo, tocando la **música
+     del equipo** (la predeterminada del evento, si el equipo no envió la suya). Espacio cierra la foto y el cursor
+     sube. En **▶ Auto**, la foto se queda mientras suena la música, hasta 15 segundos.
+4. Toda celda con un intento después del congelamiento aparece con **?** hasta que la revelas. Después de revelada,
+   el error queda en **rojo** y el acierto toma el color del globo. Si el MOJ no tiene la secuencia de envíos de una
+   celda, esta se abre de una vez, en un solo paso.
+5. **🎵 Música de los equipos** enciende y apaga el sonido; **⛶ Pantalla completa** es para el proyector. Prueba el
+   sonido de la sala antes.
+6. **🏅 Medallas de la sede.** La barra trae los números de tu sede: oro hasta, plata hasta y bronce hasta, cada uno
+   el **último puesto** que recibe la medalla, por la posición **dentro de la sede** (el empate la comparte; un equipo
+   que no resolvió nada no la recibe). Quien los define es el operador de la pantalla; puedes ajustarlos y
+   **guardar**, o dejar **sin medallas**, antes del 1.er paso — la caja aparece incluso antes de que se libere la
+   revelación y, hasta entonces, sigue los cambios de la mesa (menos lo que estás escribiendo). Cuando la ceremonia empieza, la caja se bloquea y valen los números de ese momento. En la pantalla de
+   la foto la medalla cae junto a la posición y se queda en la fila del equipo. Sin números, tu sede no tiene
+   medallas. Si tu alcance no es una sola sede (regex o varias sedes), la página lo avisa y la revelación sale sin
+   medallas. Todo cambio queda en el registro de auditoría.
 
 Descongelar todo y publicar el marcador global son acciones del **administrador**, no tuyas (lo hace con el botón **🏁 Terminar evento**, en la Central del panel — ver `MANUAL-ADMIN.md` §6½).
 
@@ -273,6 +294,7 @@ mientras nadie está bajo presión.
 | Descargar los documentos publicados (Documentos) | Sí | Sí |
 | Generar/publicar documentos | No (es del admin/juez principal) | No (es del admin/juez principal) |
 | Conducir la revelación de tu sede (🏆) | No | Sí (después de que terminen todas las sedes y, con la pantalla del Animeitor, después de la liberación) |
+| Ajustar las medallas de tu sede en la revelación | No | Sí (antes del 1.er paso) |
 | Ver la mesa de la pantalla (Animeitor) de tu sede | Sí (solo mirar/escuchar) | Sí |
 | Enviar/cambiar la foto y la música de los equipos de la sede | No (acceso denegado) | Sí (solo tu sede) |
 | Descargar el paquete .zip de la pantalla | No | Sí (recortado a la sede) |

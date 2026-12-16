@@ -213,9 +213,28 @@ Você conduz a cerimônia de revelação da sua sede, no estilo ICPC (de baixo p
 2. Ela só destrava **depois que a prova encerra para todas as sedes** (o horário base mais as prorrogações). Quando o
    evento usa o **telão do Animeitor**, ela também espera o operador do telão **liberar a revelação** (o mesmo botão
    que libera o **Reveleitor**). Antes disso a tela diz que a revelação ainda não foi liberada.
-3. Você revela posição por posição, do último para o primeiro.
-4. Toda célula com tentativa depois do congelamento aparece com **?** (acerto ou erro), até você a revelar. Depois
-   de revelada, o erro fica **vermelho** e o acerto ganha a cor do balão.
+3. Você revela do último para o primeiro. **Espaço** (ou **→**, ou o botão **⏭ Passo**) avança um passo; **▶ Auto**
+   avança sozinho. O cursor para em cada time:
+   - o 1º Espaço **destaca** a célula pendente mais à esquerda;
+   - cada Espaço seguinte abre **um envio**: o errado conta como tentativa (a célula mostra quantos erros já se
+     conhecem e quantos envios faltam revelar); o aceito resolve, o balão sobe e o time sobe no placar, com a tela
+     acompanhando;
+   - quando não sobra nada a revelar, a posição do time está **fixada** e abre a **tela da foto**: a foto do time em
+     tela cheia (sem foto, o brasão da instituição; sem os dois, o nome), com a posição final, os problemas
+     resolvidos, a penalidade e a linha do time embaixo, tocando a **música do time** (a padrão do evento, se o time
+     não mandou a sua). Espaço fecha a foto e o cursor sobe. No **▶ Auto**, a foto fica enquanto a música toca, até
+     15 segundos.
+4. Toda célula com tentativa depois do congelamento aparece com **?** até você a revelar. Depois de revelada, o erro
+   fica **vermelho** e o acerto ganha a cor do balão. Se o MOJ não tiver a sequência dos envios de uma célula, ela
+   abre de uma vez, num passo só.
+5. **🎵 Música dos times** liga e desliga o som; **⛶ Tela cheia** é para o projetor. Teste o som da sala antes.
+6. **🏅 Medalhas da sede.** A barra traz os números da sua sede: ouro até, prata até e bronze até, cada um a
+   **última colocação** que recebe a medalha, pela posição **dentro da sede** (empate divide; time que não resolveu
+   nada não leva). Quem define é o operador do telão; você pode ajustar e **salvar**, ou deixar **sem medalhas**,
+   antes do 1º passo — a caixa aparece mesmo antes de a revelação ser liberada e, até lá, acompanha o que a mesa
+   muda (menos o que você está digitando). Quando a cerimônia começa, a caixa trava e valem os números daquele momento. Na tela da foto a medalha cai ao lado da posição e fica na linha do time.
+   Sem números, a sua sede não tem medalhas. Se o seu escopo não é uma sede só (regex ou várias sedes), a tela avisa
+   e a revelação sai sem medalhas. Toda mudança fica no registro de auditoria.
 
 Descongelar tudo e publicar o placar global são ações do **administrador**, não suas (ele faz isso pelo botão **🏁 Encerrar evento**, na Central do painel — ver `MANUAL-ADMIN.md` §6½).
 
@@ -269,6 +288,7 @@ enquanto ninguém está sob pressão.
 | Baixar os documentos publicados (Documentos) | Sim | Sim |
 | Gerar/publicar documentos | Não (é do admin/juiz-chefe) | Não (é do admin/juiz-chefe) |
 | Conduzir a revelação da sua sede (🏆) | Não | Sim (após encerrar todas as sedes e, com o telão do Animeitor, após a liberação) |
+| Ajustar as medalhas da sua sede na revelação | Não | Sim (antes do 1º passo) |
 | Ver a mesa do telão (Animeitor) da sua sede | Sim (só olhar/ouvir) | Sim |
 | Enviar/trocar foto e música dos times da sede | Não (acesso negado) | Sim (só a sua sede) |
 | Baixar o pacote .zip do telão | Não | Sim (recortado na sede) |
